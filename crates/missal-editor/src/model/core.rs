@@ -171,10 +171,6 @@ impl EditorCore {
         self.history.undo_len()
     }
 
-    pub fn pending_format(&self) -> Option<TextFormat> {
-        self.pending
-    }
-
     pub fn snapshot(&self) -> (Document, u64) {
         self.snapshot_state.set(self.state);
         (self.doc.clone(), self.state)

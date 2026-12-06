@@ -511,10 +511,6 @@ impl AppShell {
         }
     }
 
-    pub fn palette_entity(&self) -> Option<Entity<CommandPalette>> {
-        self.palette.clone()
-    }
-
     pub fn nav_menu(&self) -> Option<Entity<NavMenu>> {
         self.nav_menu.clone()
     }

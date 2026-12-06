@@ -164,8 +164,6 @@ impl FirProperty {
     }
 }
 
-pub const STATUS_LABEL: &str = "حالت";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FirValue<'a> {
     Text(&'a str),

@@ -145,15 +145,6 @@ impl TextLayout {
         self.normalize(TextPosition::upstream(end))
     }
 
-    pub fn line_range(&self, pos: TextPosition) -> Range<usize> {
-        let line = self.caret(pos).line;
-        self.geo
-            .lines
-            .get(line)
-            .map(|l| l.text_range.clone())
-            .unwrap_or(0..0)
-    }
-
     pub fn word_left(&self, pos: TextPosition) -> TextPosition {
         let index = if self.rtl {
             next_word_end(self.text(), pos.index)

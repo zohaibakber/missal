@@ -246,13 +246,6 @@ impl PageEngine {
         }
     }
 
-    pub fn with_options(options: LayoutOptions) -> PageEngine {
-        PageEngine {
-            options,
-            ..PageEngine::new()
-        }
-    }
-
     pub fn options(&self) -> LayoutOptions {
         self.options
     }

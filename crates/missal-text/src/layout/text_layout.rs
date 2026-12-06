@@ -353,10 +353,6 @@ impl TextLayout {
         self.geo = geo;
     }
 
-    pub fn estimated_bytes(&self) -> usize {
-        self.geometry_bytes() + self.shaping_bytes()
-    }
-
     pub(crate) fn geometry_bytes(&self) -> usize {
         size_of::<Self>()
             + self.geo.heap_bytes()
@@ -759,24 +755,12 @@ impl TextLayout {
         self.geo.height
     }
 
-    pub fn min_content_width(&self) -> f32 {
-        lock(&self.inner).calculate_content_widths().min
-    }
-
-    pub fn max_content_width(&self) -> f32 {
-        lock(&self.inner).calculate_content_widths().max
-    }
-
     pub(crate) fn shares_shaping_with(&self, other: &TextLayout) -> bool {
         Arc::ptr_eq(&self.inner, &other.inner)
     }
 
     pub fn lines(&self) -> &[LineInfo] {
         &self.geo.lines
-    }
-
-    pub fn first_baseline(&self) -> f32 {
-        self.geo.lines.first().map_or(0.0, |l| l.baseline)
     }
 
     pub fn glyph_runs(&self) -> &[GlyphRun] {
@@ -797,10 +781,6 @@ impl TextLayout {
 
     pub fn objects(&self) -> &[PlacedObject] {
         &self.geo.objects
-    }
-
-    pub fn glyph_count(&self) -> usize {
-        self.geo.glyphs.len()
     }
 
     pub(crate) fn cluster_starting_at(&self, index: usize) -> Option<usize> {

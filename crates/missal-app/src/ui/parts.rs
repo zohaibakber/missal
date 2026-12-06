@@ -23,21 +23,6 @@ pub fn card() -> Part {
     })
 }
 
-pub fn card_header() -> Part {
-    part(|base, palette| base.v_flex().gap(px(4.)).text_color(palette.ink))
-}
-
-pub fn card_title() -> Part {
-    part(|base, palette| {
-        base.h_flex()
-            .gap(px(8.))
-            .text_size(px(18.))
-            .line_height(px(28.))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(palette.ink)
-    })
-}
-
 pub fn card_description() -> Part {
     part(|base, palette| {
         base.text_size(px(14.))
@@ -213,10 +198,6 @@ pub fn table_footer() -> Part {
 
 pub fn table_head() -> Part {
     part(|base, _| base.h_flex().h_full().px(px(10.)).whitespace_nowrap())
-}
-
-pub fn table_cell() -> Part {
-    part(|base, _| base.h_flex().h_full().px(px(10.)).min_w_0())
 }
 
 pub fn empty() -> Part {

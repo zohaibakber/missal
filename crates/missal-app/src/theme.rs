@@ -2,41 +2,11 @@ use std::time::Duration;
 
 use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::{
-    Animation, App, BoxShadow, Global, Hsla, Rgba, SharedString, Window, WindowAppearance, point,
-    px, rgb,
+    Animation, App, BoxShadow, Global, Hsla, SharedString, Window, WindowAppearance, point, px, rgb,
 };
 use missal_core::FirStatus;
 
 use crate::prefs::ThemeChoice;
-
-pub fn oklch(lightness: f32, chroma: f32, hue_degrees: f32, alpha: f32) -> Hsla {
-    let hue = hue_degrees.to_radians();
-    let a = chroma * hue.cos();
-    let b = chroma * hue.sin();
-    let l = (lightness + 0.396_337_78 * a + 0.215_803_76 * b).powi(3);
-    let m = (lightness - 0.105_561_346 * a - 0.063_854_17 * b).powi(3);
-    let s = (lightness - 0.089_484_18 * a - 1.291_485_5 * b).powi(3);
-    let linear = [
-        4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_93 * s,
-        -1.268_438 * l + 2.609_757_4 * m - 0.341_319_4 * s,
-        -0.004_196_086 * l - 0.703_418_6 * m + 1.707_614_7 * s,
-    ];
-    let encode = |value: f32| {
-        let value = value.clamp(0.0, 1.0);
-        if value <= 0.003_130_8 {
-            12.92 * value
-        } else {
-            1.055 * value.powf(1.0 / 2.4) - 0.055
-        }
-    };
-    Rgba {
-        r: encode(linear[0]),
-        g: encode(linear[1]),
-        b: encode(linear[2]),
-        a: alpha,
-    }
-    .into()
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Palette {
@@ -286,13 +256,6 @@ impl Palette {
         self.surface_with(self.elevation_xl())
     }
 
-    pub fn primary_shadow(&self) -> Vec<BoxShadow> {
-        vec![
-            inset(hex_alpha(0xffffff, 0.16), 1., 0.),
-            shadow(self.action.opacity(0.24), 1., 2., 0.),
-        ]
-    }
-
     pub fn paper_shadow(&self) -> Vec<BoxShadow> {
         self.shadow_sm()
     }
@@ -307,35 +270,6 @@ impl Palette {
             ),
             shadow(self.ring.opacity(0.9), 0., 0., 1.),
         ]
-    }
-
-    pub fn input_shadow(&self) -> Vec<BoxShadow> {
-        let mut shadows = vec![shadow(self.line_input, 0., 0., 1.), self.edge()];
-        shadows.extend(self.elevation_xs());
-        shadows
-    }
-
-    pub fn input_focus_ring(&self) -> Vec<BoxShadow> {
-        vec![
-            shadow(self.ring, 0., 0., 1.),
-            shadow(self.ring.opacity(0.24), 0., 0., 4.),
-        ]
-    }
-
-    pub fn danger_ring(&self) -> Vec<BoxShadow> {
-        vec![
-            shadow(self.danger.opacity(0.64), 0., 0., 1.),
-            shadow(
-                self.danger.opacity(if self.dark { 0.24 } else { 0.16 }),
-                0.,
-                0.,
-                4.,
-            ),
-        ]
-    }
-
-    pub fn danger_edge(&self) -> Vec<BoxShadow> {
-        vec![shadow(self.danger.opacity(0.36), 0., 0., 1.)]
     }
 
     pub fn control_fill(&self) -> Hsla {
@@ -382,7 +316,6 @@ pub fn inset(color: Hsla, y: f32, blur: f32) -> BoxShadow {
 pub const FONT_SIZE: f32 = 14.0;
 
 pub const HEADER_HEIGHT: f32 = 40.0;
-pub const TITLE_BAR_HEIGHT: f32 = HEADER_HEIGHT;
 pub const ICON_BUTTON: f32 = 28.0;
 pub const ICON_BUTTON_DENSE: f32 = 24.0;
 pub const BUTTON_XS: f32 = 24.0;
@@ -391,16 +324,12 @@ pub const BUTTON_MD: f32 = 32.0;
 pub const INPUT_LATIN: f32 = 32.0;
 pub const INPUT_URDU: f32 = 36.0;
 pub const CHECKBOX: f32 = 16.0;
-pub const SEGMENTED_TRACK: f32 = 36.0;
 pub const SEGMENTED_ITEM: f32 = 32.0;
 pub const TAB_HEIGHT: f32 = 40.0;
-pub const FILTER_ITEM: f32 = 32.0;
 pub const TABLE_HEAD: f32 = 40.0;
 pub const TABLE_ROW: f32 = 40.0;
 pub const TABLE_FOOT: f32 = 36.0;
 pub const ROW_HEIGHT: f32 = TABLE_ROW;
-pub const LIST_ITEM: f32 = 40.0;
-pub const LIST_ITEM_META: f32 = 44.0;
 pub const MENU_ITEM: f32 = 28.0;
 pub const KEYCAP: f32 = 20.0;
 
@@ -417,9 +346,6 @@ pub const RADIUS_2XL: f32 = 16.0;
 pub const RADIUS_PAPER: f32 = 2.0;
 pub const SHELL_INSET: f32 = 8.0;
 
-pub const SPACE: [f32; 10] = [2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 20.0, 24.0, 32.0, 40.0];
-pub const GAP_IN_GROUP: f32 = 4.0;
-pub const GAP_BETWEEN_GROUPS: f32 = 12.0;
 pub const PANEL_PADDING: f32 = 16.0;
 pub const PAGE_GUTTER: f32 = 24.0;
 
@@ -432,7 +358,6 @@ pub const PALETTE_TOP: f32 = 88.0;
 pub const DIALOG_WIDTH: f32 = 512.0;
 pub const CHEATSHEET_WIDTH: f32 = 880.0;
 pub const TOAST_MAX_WIDTH: f32 = 360.0;
-pub const CAPTION_RESERVE: f32 = 138.0;
 
 pub const RAIL_WIDTH: f32 = 296.0;
 pub const DETAILS_RAIL_WIDTH: f32 = 320.0;

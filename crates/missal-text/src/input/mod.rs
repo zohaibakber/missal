@@ -344,19 +344,6 @@ impl TextInput {
         self
     }
 
-    pub fn is_bare(&self) -> bool {
-        self.bare
-    }
-
-    pub fn resolved_direction(&self) -> Direction {
-        resolve_direction(
-            self.direction,
-            &self.text,
-            &self.placeholder,
-            self.placeholder_direction,
-        )
-    }
-
     pub fn placeholder_resolved_direction(&self) -> Direction {
         resolve_placeholder_direction(
             self.direction,
@@ -424,26 +411,6 @@ impl TextInput {
         self.head
     }
 
-    pub fn marked_range(&self) -> Option<Range<usize>> {
-        self.marked.clone()
-    }
-
-    pub fn frame_bounds(&self) -> Option<Bounds<Pixels>> {
-        self.frame.bounds
-    }
-
-    pub fn frame_layout(&self) -> Option<Arc<TextLayout>> {
-        self.frame.layout.clone()
-    }
-
-    pub fn is_disabled(&self) -> bool {
-        self.disabled
-    }
-
-    pub fn is_read_only(&self) -> bool {
-        self.read_only
-    }
-
     pub fn set_text(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         self.store(self.sanitize(&text.into()));
         let end = TextPosition::upstream(self.text.len());
@@ -463,25 +430,6 @@ impl TextInput {
         self.history.break_coalescing();
         self.replace(0..self.text.len(), &text, EditKind::Other, cx);
         self.history.break_coalescing();
-    }
-
-    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
-        self.disabled = disabled;
-        cx.notify();
-    }
-
-    pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
-        self.read_only = read_only;
-        cx.notify();
-    }
-
-    pub fn set_placeholder(
-        &mut self,
-        placeholder: impl Into<SharedString>,
-        cx: &mut Context<Self>,
-    ) {
-        self.placeholder = placeholder.into();
-        cx.notify();
     }
 
     pub fn select(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
@@ -990,12 +938,7 @@ impl TextInput {
         }
     }
     fn on_action_enter(&mut self, _: &Enter, _: &mut Window, cx: &mut Context<Self>) {
-        if self.multiline {
-            let range = self.selected_range();
-            self.replace(range, "\n", EditKind::Other, cx);
-        } else {
-            cx.emit(TextInputEvent::Submit);
-        }
+        self.newline_or_submit(cx);
     }
     fn on_action_focus_next(&mut self, _: &FocusNext, window: &mut Window, cx: &mut Context<Self>) {
         window.focus_next(cx);
@@ -1014,6 +957,10 @@ impl TextInput {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.newline_or_submit(cx);
+    }
+
+    fn newline_or_submit(&mut self, cx: &mut Context<Self>) {
         if self.multiline {
             let range = self.selected_range();
             self.replace(range, "\n", EditKind::Other, cx);
