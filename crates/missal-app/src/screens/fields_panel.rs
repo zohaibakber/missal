@@ -288,7 +288,7 @@ impl FieldsPanel {
         if let Some(input) = self.inputs.get(reference) {
             return input.clone();
         }
-        let input = field_input(window, cx, Kind::UrduAuto, "", text);
+        let input = field_input(window, cx, Kind::UrduAuto, "Empty", text);
         let key = reference.clone();
         let subscription = cx.subscribe_in(
             &input,

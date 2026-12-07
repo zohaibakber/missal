@@ -1566,26 +1566,27 @@ impl WorkspaceScreen {
                                         n => format!("{n} selected"),
                                     }),
                             )
-                            .child(
-                                button(
-                                    "add-templates-confirm",
-                                    match selected_count {
-                                        0 => "Add".to_owned(),
-                                        1 => "Add 1 document".to_owned(),
-                                        n => format!("Add {n} documents"),
-                                    },
+                            .when(selected_count > 0, |row| {
+                                row.child(
+                                    button(
+                                        "add-templates-confirm",
+                                        match selected_count {
+                                            1 => "Add 1 document".to_owned(),
+                                            n => format!("Add {n} documents"),
+                                        },
+                                    )
+                                    .primary()
+                                    .sm()
+                                    .keys("Mod+Enter")
+                                    .on_click({
+                                        move |_, window, cx| {
+                                            screen.update(cx, |this, cx| {
+                                                this.add_templates(window, cx)
+                                            });
+                                        }
+                                    }),
                                 )
-                                .primary()
-                                .sm()
-                                .keys("Mod+Enter")
-                                .disabled(selected_count == 0)
-                                .on_click({
-                                    move |_, window, cx| {
-                                        screen
-                                            .update(cx, |this, cx| this.add_templates(window, cx));
-                                    }
-                                }),
-                            ),
+                            }),
                     )
             })
             .into_any_element()
