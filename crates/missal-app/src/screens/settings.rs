@@ -21,16 +21,16 @@ use missal_text::{Align, Direction, LineHeight, TextInput, TextInputEvent, label
 use crate::app::{AppPaths, check_for_updates, set_theme};
 use crate::prefs::{InterfaceSize, ThemeChoice};
 use crate::shortcuts::*;
-use crate::state::{Load, Models, run_db_in, toast_error, toast_warning};
-use crate::theme::{Palette, RADIUS, RADIUS_LG, RADIUS_SM};
+use crate::state::{Load, Models, run_db_in, toast_error, toast_success, toast_warning};
+use crate::theme::{ICON_SM, Palette, RADIUS, RADIUS_LG, RADIUS_SM};
 use crate::ui::dialogs::confirm_delete;
 use crate::ui::input::{Kind, field, field_input, search_field};
 use crate::ui::titlebar::{HeaderContent, HeaderSource};
 use crate::ui::{
     BadgeVariant, Intent, SaveState, UrRole, alert, alert_description, alert_title, badge, button,
     card_description, empty_state_body, field_error, frame, frame_panel, icon_button, isolate_urdu,
-    kbd_group, primary_sm, save_state, separator_vertical, sidebar_group, sidebar_group_label,
-    sidebar_menu_button, sized_icon, skeleton, small_icon, switch, ur_label,
+    kbd_group, primary_sm, save_state, sidebar_group, sidebar_group_label, sidebar_menu_button,
+    sized_icon, skeleton, small_icon, switch, ur_label,
 };
 use crate::ui::{SegmentItem, segmented};
 use crate::update::controller::{self, UpdateState, UpdateStatus};
@@ -1172,7 +1172,7 @@ impl SettingsScreen {
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.ink_muted)
                             .child(div().w(px(24.)).flex_none())
-                            .child(div().flex_1().child("Value"))
+                            .child(h_flex().flex_1().justify_end().pr(px(12.)).child("Value"))
                             .child(
                                 h_flex()
                                     .w(px(NAME_COLUMN))
@@ -1361,44 +1361,61 @@ impl SettingsScreen {
     fn built_in_body(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let palette = *palette;
         let markers = self.models.catalog.read(cx).settings.field_markers.clone();
-        let cell = |index: usize, field: &missal_core::field::FirFieldLabel| {
-            h_flex()
-                .id(("built-in", index))
-                .flex_1()
-                .min_w_0()
-                .h(px(40.))
-                .px(px(12.))
-                .flex_row_reverse()
-                .items_center()
-                .gap(px(12.))
-                .child(
-                    div().min_w_0().mt(px(-2.)).child(
-                        ur_label(field.label, UrRole::Label)
-                            .text_color(palette.ink)
-                            .truncate(),
-                    ),
-                )
-                .child(div().flex_1())
-                .child(
-                    div()
-                        .flex_none()
-                        .text_color(palette.ink_faint)
-                        .mt(px(-2.))
-                        .child(ur_label(markers.token(field.label), UrRole::Label).truncate()),
-                )
-        };
-        let rows = FIR_FIELDS.chunks(2).enumerate().map(|(row, pair)| {
-            h_flex()
-                .when(row > 0, |this| this.border_t_1().border_color(palette.line))
-                .flex_row_reverse()
-                .child(cell(row * 2, &pair[0]))
-                .child(separator_vertical().h(px(40.)))
-                .children(
-                    pair.get(1)
-                        .map(|field| cell(row * 2 + 1, field).into_any_element())
-                        .or_else(|| Some(div().flex_1().into_any_element())),
-                )
-        });
+        let rows = built_in_groups()
+            .into_iter()
+            .enumerate()
+            .map(|(index, group)| {
+                let example = markers.token(&group.example);
+                let token = example.clone();
+                h_flex()
+                    .id(("built-in", index))
+                    .group("built-in-row")
+                    .h(px(44.))
+                    .px(px(12.))
+                    .flex_row_reverse()
+                    .items_center()
+                    .gap(px(12.))
+                    .cursor_pointer()
+                    .when(index > 0, |this| {
+                        this.border_t_1().border_color(palette.line)
+                    })
+                    .hover(move |style| style.bg(palette.hover))
+                    .tooltip(crate::ui::tooltip("Copy to use in a template", None))
+                    .tooltip_show_delay(crate::ui::tooltip_delay())
+                    .on_click(move |_, window, cx| {
+                        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(example.clone()));
+                        toast_success(
+                            window,
+                            cx,
+                            format!("Copied {}", crate::ui::isolate_urdu(&example)),
+                        );
+                    })
+                    .child(
+                        div().min_w_0().mt(px(-2.)).child(
+                            ur_label(group.name.clone(), UrRole::Label)
+                                .text_color(palette.ink)
+                                .truncate(),
+                        ),
+                    )
+                    .when(group.numbered, |this| {
+                        this.child(badge(BadgeVariant::Intent(Intent::Neutral)).child("1, 2, 3…"))
+                    })
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_color(palette.ink_faint)
+                            .mt(px(-2.))
+                            .child(ur_label(token, UrRole::Label).truncate()),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .invisible()
+                            .group_hover("built-in-row", |style| style.visible())
+                            .child(sized_icon(IconName::Copy, ICON_SM, palette.ink_muted)),
+                    )
+            });
         frame()
             .child(frame_panel().children(rows))
             .into_any_element()
@@ -2000,7 +2017,7 @@ impl SettingsScreen {
                             let count = match page {
                                 Page::Globals if ready => Some(globals),
                                 Page::Customs if ready => Some(customs),
-                                Page::BuiltIn => Some(FIR_FIELDS.len()),
+                                Page::BuiltIn => Some(built_in_groups().len()),
                                 _ => None,
                             };
                             sidebar_menu_button(page.id(), active)
@@ -2288,4 +2305,37 @@ impl HeaderSource for SettingsScreen {
     fn header(&mut self, _: &mut Window, _: &mut Context<Self>) -> HeaderContent {
         HeaderContent::new("Settings")
     }
+}
+
+struct BuiltInGroup {
+    name: String,
+    example: String,
+    numbered: bool,
+}
+
+fn built_in_groups() -> Vec<BuiltInGroup> {
+    let mut groups: Vec<BuiltInGroup> = Vec::new();
+    for field in FIR_FIELDS.iter() {
+        let numbered = field.label.chars().any(|c| c.is_ascii_digit());
+        let name = field
+            .label
+            .split_whitespace()
+            .filter(|word| !word.chars().all(|c| c.is_ascii_digit()))
+            .collect::<Vec<_>>()
+            .join(" ");
+        match groups.iter_mut().find(|group| group.name == name) {
+            Some(group) => {
+                group.numbered |= numbered;
+                if !numbered {
+                    group.example = field.label.to_owned();
+                }
+            }
+            None => groups.push(BuiltInGroup {
+                example: field.label.to_owned(),
+                name,
+                numbered,
+            }),
+        }
+    }
+    groups
 }

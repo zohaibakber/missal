@@ -47,7 +47,7 @@ pub struct Navigator {
     entries: Vec<Route>,
     index: usize,
     guard: Option<Guard>,
-    autosaver: Option<Saver>,
+    autosaver: Option<(Guard, Saver)>,
     saver: Option<Saver>,
     discarder: Option<Discarder>,
 }
@@ -86,7 +86,7 @@ impl Navigator {
         self.guard = guard;
     }
 
-    pub fn set_autosaver(&mut self, autosaver: Option<Saver>) {
+    pub fn set_autosaver(&mut self, autosaver: Option<(Guard, Saver)>) {
         self.autosaver = autosaver;
     }
 
@@ -128,7 +128,7 @@ impl Navigator {
             return;
         }
         let navigator = cx.entity();
-        if let Some(autosaver) = self.autosaver.clone() {
+        if let Some((_, autosaver)) = self.autosaver.clone().filter(|(applies, _)| applies(cx)) {
             autosaver(
                 window,
                 cx,
