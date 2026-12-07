@@ -10,7 +10,6 @@ publish.workspace = true
 [dependencies]
 missal-core.workspace = true
 zip.workspace = true
-flate2.workspace = true
 roxmltree.workspace = true
 serde_json.workspace = true
 

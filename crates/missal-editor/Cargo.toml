@@ -14,7 +14,6 @@ missal-text.workspace = true
 gpui-kit.workspace = true
 unicode-segmentation.workspace = true
 gpui-pre-wgpu = { workspace = true, optional = true }
-image = { workspace = true, optional = true }
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
@@ -22,7 +21,7 @@ missal-text = { workspace = true, features = ["test-support"] }
 missal-docx.workspace = true
 
 [features]
-headless = ["gpui-kit/test-support", "missal-page/headless", "dep:gpui-pre-wgpu", "dep:image"]
+headless = ["gpui-kit/test-support", "missal-page/headless", "dep:gpui-pre-wgpu"]
 
 [lints]
 workspace = true

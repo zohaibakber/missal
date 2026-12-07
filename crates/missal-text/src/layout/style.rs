@@ -304,11 +304,6 @@ impl ParagraphStyle {
         self
     }
 
-    pub fn with_wrap(mut self, wrap: bool) -> Self {
-        self.wrap = wrap;
-        self
-    }
-
     pub fn with_direction(mut self, direction: Direction) -> Self {
         self.direction = direction;
         self

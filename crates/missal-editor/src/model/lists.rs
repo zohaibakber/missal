@@ -5,11 +5,11 @@ use missal_core::document::{
 use missal_page::{BlockPath, Position};
 
 use super::edit::{new_item, with_text_defaults};
-use super::inline::{self, split_off};
+use super::inline::split_off;
 use super::selection::pos;
 use super::tree::{
-    self, anatomy, container, container_mut, item_has_text, item_inlines, item_mut, list_at,
-    list_at_mut, text_paths_in, with_item_inlines,
+    self, anatomy, container, container_mut, item_has_text, item_mut, list_at, list_at_mut,
+    text_paths_in, with_item_inlines,
 };
 
 pub fn renumber(list: &mut List) {
@@ -471,14 +471,4 @@ pub fn indent_or_outdent(doc: &mut Document, path: &BlockPath, outward: bool) ->
     } else {
         indent(doc, path)
     }
-}
-
-pub fn item_text(item: &ListItem) -> Vec<Inline> {
-    item_inlines(item)
-}
-
-pub fn trim_head(inlines: &mut Vec<Inline>, offset: usize) {
-    let tail = split_off(inlines, offset);
-    *inlines = tail;
-    inline::normalize(inlines);
 }

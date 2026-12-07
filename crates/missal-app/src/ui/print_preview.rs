@@ -376,10 +376,6 @@ impl PrintPreview {
         )
     }
 
-    pub fn current_page(&self) -> usize {
-        self.current
-    }
-
     pub fn zoom(&self) -> Zoom {
         self.zoom
     }
@@ -390,15 +386,6 @@ impl PrintPreview {
 
     pub fn request(&self) -> &PrintRequest {
         &self.request
-    }
-
-    pub fn scroll_fraction(&self) -> f32 {
-        let (_, total) = self.layout(self.scale());
-        if total > 0.0 {
-            self.scroll_top() / total
-        } else {
-            0.0
-        }
     }
 
     pub fn busy(&self) -> Option<Busy> {

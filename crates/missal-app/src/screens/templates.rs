@@ -213,10 +213,6 @@ impl TemplatePage {
         &self.state
     }
 
-    pub fn is_importing(&self) -> bool {
-        self.importing
-    }
-
     pub fn open_print_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.state != PageState::Ready {
             return;
@@ -388,10 +384,6 @@ impl TemplatePage {
             ),
         }
         cx.notify();
-    }
-
-    pub fn is_reviewing(&self) -> bool {
-        self.review.is_some()
     }
 
     pub fn discard_draft(&mut self, cx: &mut Context<Self>) {

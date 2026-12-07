@@ -109,14 +109,4 @@ impl EditorTheme {
             },
         ]
     }
-
-    pub fn control_shadow(&self) -> BoxShadow {
-        BoxShadow {
-            color: self.shadow,
-            offset: point(px(0.), px(1.)),
-            blur_radius: px(2.),
-            spread_radius: px(0.),
-            inset: false,
-        }
-    }
 }

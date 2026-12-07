@@ -298,17 +298,6 @@ pub fn props_mut<'a>(doc: &'a mut Document, path: &BlockPath) -> Option<&'a mut 
     }
 }
 
-pub fn block_props(block: &Block) -> Option<&ElementProps> {
-    match block {
-        Block::Paragraph(p) => Some(&p.props),
-        Block::Heading(h) => Some(&h.props),
-        Block::Quote(q) => Some(&q.props),
-        Block::List(l) => Some(&l.props),
-        Block::Table(t) => Some(&t.props),
-        _ => None,
-    }
-}
-
 pub fn leaves_of_block(block: &Block, path: BlockPath, out: &mut Vec<Leaf>) {
     match block {
         Block::Paragraph(_) | Block::Heading(_) | Block::Quote(_) => out.push(Leaf::Text(path)),

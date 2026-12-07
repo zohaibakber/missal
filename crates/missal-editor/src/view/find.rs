@@ -96,20 +96,8 @@ impl FindState {
 }
 
 impl Editor {
-    pub fn is_find_open(&self) -> bool {
-        self.find.open
-    }
-
     pub fn is_replace_open(&self) -> bool {
         self.find.open && self.find.replace && !self.read_only
-    }
-
-    pub fn find_query(&self) -> &str {
-        &self.find.query
-    }
-
-    pub fn find_match_case(&self) -> bool {
-        self.find.match_case
     }
 
     pub fn find_matches(&self) -> &[Match] {

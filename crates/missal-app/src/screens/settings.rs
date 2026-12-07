@@ -484,17 +484,6 @@ impl SettingsScreen {
         self.markers_dirty(cx) || self.globals_dirty(cx) || self.customs_dirty(cx)
     }
 
-    pub fn global_inputs(&self) -> Vec<(Entity<TextInput>, Entity<TextInput>)> {
-        self.globals
-            .iter()
-            .map(|row| (row.name.clone(), row.value.clone()))
-            .collect()
-    }
-
-    pub fn marker_inputs(&self) -> (Entity<TextInput>, Entity<TextInput>) {
-        (self.marker_open.clone(), self.marker_close.clone())
-    }
-
     pub fn page(&self) -> Page {
         self.page
     }

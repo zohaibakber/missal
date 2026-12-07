@@ -1,7 +1,7 @@
 use missal_page::OBJECT;
 use unicode_segmentation::UnicodeSegmentation;
 
-fn floor(text: &str, index: usize) -> usize {
+pub(crate) fn floor_boundary(text: &str, index: usize) -> usize {
     let mut index = index.min(text.len());
     while !text.is_char_boundary(index) {
         index -= 1;
@@ -16,7 +16,7 @@ pub fn is_arabic(c: char) -> bool {
 }
 
 pub fn previous_delete(text: &str, offset: usize) -> usize {
-    let offset = floor(text, offset);
+    let offset = floor_boundary(text, offset);
     let head = &text[..offset];
     let Some(last) = head.chars().next_back() else {
         return 0;
@@ -32,7 +32,7 @@ pub fn previous_delete(text: &str, offset: usize) -> usize {
 }
 
 pub fn next_delete(text: &str, offset: usize) -> usize {
-    let offset = floor(text, offset);
+    let offset = floor_boundary(text, offset);
     let rest = &text[offset..];
     match rest.graphemes(true).next() {
         Some(grapheme) if grapheme.starts_with(OBJECT) => offset + OBJECT.len_utf8(),

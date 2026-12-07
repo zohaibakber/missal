@@ -31,7 +31,6 @@ impl fmt::Display for Entity {
 
 pub const STORAGE_FAILED: &str = "Storage operation failed";
 pub const STORED_DATA_INVALID: &str = "Stored data is invalid";
-pub const STORED_DATA_NOT_WRITTEN: &str = "Stored data was not written";
 pub const SAVED_ELSEWHERE: &str = "This was saved elsewhere. Your draft is still here.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -121,10 +120,6 @@ impl RepositoryError {
             operation: operation.to_owned(),
             message: message.to_owned(),
         }
-    }
-
-    pub fn is_revision_conflict(&self) -> bool {
-        matches!(self, RepositoryError::Conflict { field, .. } if field == "revision")
     }
 
     pub fn message(&self) -> String {

@@ -104,10 +104,6 @@ impl Autocomplete {
         self.close_for(id, cx);
     }
 
-    pub fn is_attached(&self, input: &Entity<TextInput>) -> bool {
-        self.bindings.contains_key(&input.entity_id())
-    }
-
     pub fn open_input(&self) -> Option<EntityId> {
         self.open.as_ref().map(|open| open.input)
     }
