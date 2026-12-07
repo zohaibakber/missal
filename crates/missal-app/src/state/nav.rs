@@ -40,12 +40,14 @@ pub enum NavEvent {
 
 pub type Guard = Rc<dyn Fn(&App) -> bool>;
 pub type Discarder = Rc<dyn Fn(&mut App)>;
-pub type Saver = Rc<dyn Fn(&mut Window, &mut App, Box<dyn FnOnce(&mut Window, &mut App)>)>;
+pub type Then = Box<dyn FnOnce(&mut Window, &mut App)>;
+pub type Saver = Rc<dyn Fn(&mut Window, &mut App, Then)>;
 
 pub struct Navigator {
     entries: Vec<Route>,
     index: usize,
     guard: Option<Guard>,
+    autosaver: Option<Saver>,
     saver: Option<Saver>,
     discarder: Option<Discarder>,
 }
@@ -58,6 +60,7 @@ impl Navigator {
             entries: vec![start],
             index: 0,
             guard: None,
+            autosaver: None,
             saver: None,
             discarder: None,
         }
@@ -81,6 +84,10 @@ impl Navigator {
 
     pub fn set_guard(&mut self, guard: Option<Guard>) {
         self.guard = guard;
+    }
+
+    pub fn set_autosaver(&mut self, autosaver: Option<Saver>) {
+        self.autosaver = autosaver;
     }
 
     pub fn set_saver(&mut self, saver: Option<Saver>) {
@@ -121,6 +128,19 @@ impl Navigator {
             return;
         }
         let navigator = cx.entity();
+        if let Some(autosaver) = self.autosaver.clone() {
+            autosaver(
+                window,
+                cx,
+                Box::new(move |_, cx| {
+                    navigator.update(cx, |navigator, cx| {
+                        navigator.guard = None;
+                        navigator.commit(request, cx);
+                    });
+                }),
+            );
+            return;
+        }
         if let Some(saver) = self.saver.clone() {
             let discard = navigator.clone();
             open_choice(

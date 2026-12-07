@@ -582,7 +582,7 @@ impl FieldsPanel {
                             .text_size(px(12.))
                             .line_height(px(16.))
                             .text_color(palette.ink_faint)
-                            .child("Shared by every FIR. Press Enter to save.")
+                            .child("Shared by every FIR. Changes save on their own.")
                             .into_any_element(),
                     );
                 }

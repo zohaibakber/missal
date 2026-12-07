@@ -1559,9 +1559,9 @@ impl Render for TemplatesScreen {
                 .size_full()
                 .overflow_hidden()
                 .bg(palette.surface)
-                .child(div().flex_1().min_w_0().h_full().child(main))
-                .child(crate::ui::pane_divider())
                 .child(list)
+                .child(crate::ui::pane_divider())
+                .child(div().flex_1().min_w_0().h_full().child(main))
                 .into_any_element()
         };
         let body = if nothing_at_all {

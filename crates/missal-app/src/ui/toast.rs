@@ -77,6 +77,7 @@ struct Live {
     spec: ToastSpec,
     hovered: bool,
     leaving: bool,
+    shown: std::time::Instant,
 }
 
 pub struct ToastHost {
@@ -140,6 +141,7 @@ impl ToastHost {
             spec,
             hovered: false,
             leaving: false,
+            shown: std::time::Instant::now(),
         });
         while self.toasts.iter().filter(|toast| !toast.leaving).count() > 4 {
             let live = || self.toasts.iter().filter(|toast| !toast.leaving);
@@ -210,6 +212,23 @@ impl ToastHost {
         cx.notify();
     }
 
+    pub fn leave_page(&mut self, cx: &mut Context<Self>) {
+        let stale: Vec<usize> = self
+            .toasts
+            .iter()
+            .filter(|toast| {
+                !toast.leaving
+                    && toast.spec.action.is_none()
+                    && !toast.spec.is_sticky()
+                    && toast.shown.elapsed() > std::time::Duration::from_millis(500)
+            })
+            .map(|toast| toast.id)
+            .collect();
+        for id in stale {
+            self.dismiss(id, cx);
+        }
+    }
+
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.toasts.clear();
         cx.notify();
@@ -275,7 +294,7 @@ impl Render for ToastHost {
         div()
             .absolute()
             .right(px(32.))
-            .bottom(px(32.))
+            .bottom(px(72.))
             .w(px(TOAST_MAX_WIDTH))
             .child(
                 v_flex()

@@ -119,7 +119,7 @@ fn bundled_template_type_and_save_bumps_the_revision(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn switching_documents_offers_save_first_and_saves(cx: &mut TestAppContext) {
+fn documents_save_themselves_when_switching_and_leaving(cx: &mut TestAppContext) {
     let fixture = boot(cx, 4);
     fixture.with(cx, |window, cx| {
         navigate(Route::Fir(FirId::new(3).unwrap()), window, cx)
@@ -134,12 +134,15 @@ fn switching_documents_offers_save_first_and_saves(cx: &mut TestAppContext) {
             .map(|d| d.id)
             .collect()
     });
-    let first = ids[0];
-    let before = Store::open(&fixture.database)
-        .unwrap()
-        .fir_document(first)
-        .unwrap()
-        .revision;
+    let saved_text = |id| {
+        Store::open(&fixture.database)
+            .unwrap()
+            .fir_document(id)
+            .unwrap()
+            .document
+            .projections()
+            .plain_text
+    };
     fixture.with(cx, |window, cx| {
         missal_app::editor::focus(&editor, window, cx)
     });
@@ -147,43 +150,15 @@ fn switching_documents_offers_save_first_and_saves(cx: &mut TestAppContext) {
     fixture.with(cx, |window, cx| {
         workspace.update(cx, |ws, cx| ws.select_document(ids[1], window, cx))
     });
-    assert!(
-        fixture.with(cx, |window, cx| window.has_active_dialog(cx)),
-        "save-first prompt"
-    );
-    fixture.with(cx, |window, cx| window.click("save", cx));
+    assert!(!fixture.with(cx, |window, cx| window.has_active_dialog(cx)));
     assert_eq!(cx.update(|cx| workspace.read(cx).active()), Some(ids[1]));
-    let saved = Store::open(&fixture.database)
-        .unwrap()
-        .fir_document(first)
-        .unwrap();
-    assert_eq!(saved.revision.get(), before.get() + 1);
-    assert!(
-        saved
-            .document
-            .projections()
-            .plain_text
-            .contains("پہلی تبدیلی")
-    );
-    assert!(!cx.update(|cx| editor.read(cx).is_dirty()));
+    assert!(saved_text(ids[0]).contains("پہلی تبدیلی"));
     fixture.with(cx, |window, cx| {
         missal_app::editor::focus(&editor, window, cx)
     });
-    fixture.with(cx, |window, cx| window.input("zzdiscarded", cx));
-    fixture.with(cx, |window, cx| {
-        workspace.update(cx, |ws, cx| ws.select_document(ids[2], window, cx))
-    });
-    fixture.with(cx, |window, cx| window.click("discard", cx));
-    assert_eq!(cx.update(|cx| workspace.read(cx).active()), Some(ids[2]));
-    let untouched = Store::open(&fixture.database)
-        .unwrap()
-        .fir_document(ids[1])
-        .unwrap();
-    assert!(
-        !untouched
-            .document
-            .projections()
-            .plain_text
-            .contains("zzdiscarded")
-    );
+    fixture.with(cx, |window, cx| window.input("دوسری تبدیلی", cx));
+    fixture.with(cx, |window, cx| navigate(Route::Firs, window, cx));
+    assert!(!fixture.with(cx, |window, cx| window.has_active_dialog(cx)));
+    assert!(cx.update(|cx| fixture.shell.read(cx).workspace().is_none()));
+    assert!(saved_text(ids[1]).contains("دوسری تبدیلی"));
 }

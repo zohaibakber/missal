@@ -129,6 +129,18 @@ impl Screen {
         }
     }
 
+    fn autosaver(&self) -> Option<crate::state::nav::Saver> {
+        match self {
+            Screen::Workspace(view) => {
+                let view = view.clone();
+                Some(Rc::new(move |window, cx, then| {
+                    view.update(cx, |screen, cx| screen.save_then(window, cx, then));
+                }))
+            }
+            _ => None,
+        }
+    }
+
     fn saver(&self) -> Option<crate::state::nav::Saver> {
         match self {
             Screen::Templates(view) => {
@@ -558,6 +570,10 @@ impl AppShell {
             Some(_) => None,
             None => self.screen.saver(),
         };
+        let autosaver = match (&self.screen, &self.parked) {
+            (Screen::Print(_), Some((_, parked))) => parked.autosaver(),
+            _ => self.screen.autosaver(),
+        };
         let discarder = match (&self.screen, &self.parked) {
             (Screen::Print(_), Some((_, parked))) => parked.discarder(),
             _ => self.screen.discarder(),
@@ -565,6 +581,7 @@ impl AppShell {
         self.models.nav.update(cx, |nav, _| {
             nav.set_guard(Some(guard));
             nav.set_saver(saver);
+            nav.set_autosaver(autosaver);
             nav.set_discarder(discarder);
         });
         self.screen.focus(window, cx);
@@ -586,6 +603,7 @@ impl AppShell {
         }
         self.palette = None;
         self.nav_menu = None;
+        self.toasts.update(cx, |toasts, cx| toasts.leave_page(cx));
         let entering_print = matches!(
             (&self.screen, route),
             (Screen::Print(view), Route::Print(target)) if view.read(cx).target() == Some(target)
@@ -850,9 +868,14 @@ impl Render for AppShell {
             (nav.can_go_back(), nav.can_go_forward())
         };
         let content = self.screen.header(window, cx);
-        let sidebar_mode =
-            SidebarMode::of(self.models.prefs.read(cx).read().sidebar_hidden, self.route);
+        let sidebar_mode = SidebarMode::of(self.models.prefs.read(cx).read().sidebar_hidden);
         let header = Header::new(content, can_back, can_forward, sidebar_mode);
+        let documents = match &self.screen {
+            Screen::Workspace(view) => {
+                Some(view.update(cx, |workspace, cx| workspace.documents_view(cx)))
+            }
+            _ => None,
+        };
         v_flex()
             .id("app-shell")
             .key_context(SHELL)
@@ -911,10 +934,7 @@ impl Render for AppShell {
                     .min_h_0()
                     .w_full()
                     .when(sidebar_mode != SidebarMode::Hidden, |this| {
-                        this.child(crate::ui::sidebar::sidebar(
-                            self.route,
-                            sidebar_mode == SidebarMode::Compact,
-                        ))
+                        this.child(crate::ui::sidebar::sidebar(self.route, documents.clone()))
                     })
                     .child(
                         v_flex()
