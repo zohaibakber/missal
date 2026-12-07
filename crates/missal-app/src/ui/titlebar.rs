@@ -225,7 +225,6 @@ impl RenderOnce for Header {
         let palette = *Palette::get(cx);
         let leading = match self.sidebar {
             SidebarMode::Hidden => window_controls::leading_inset(window, cx),
-            SidebarMode::Compact => px(8.),
             SidebarMode::Full => px(16.),
         };
         let controls = window_controls::render(window, cx);

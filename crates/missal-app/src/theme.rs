@@ -351,7 +351,6 @@ pub const PAGE_GUTTER: f32 = 24.0;
 
 pub const NAV_MENU_WIDTH: f32 = 256.0;
 pub const SIDEBAR_WIDTH: f32 = 224.0;
-pub const SIDEBAR_COMPACT_WIDTH: f32 = 48.0;
 pub const SIDEBAR_ITEM: f32 = 32.0;
 pub const PALETTE_WIDTH: f32 = 600.0;
 pub const PALETTE_TOP: f32 = 88.0;

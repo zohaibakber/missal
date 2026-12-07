@@ -539,6 +539,7 @@ fn main() {
     let only_scroll = args.iter().any(|argument| argument == "--scroll");
     let only_lists = args.iter().any(|argument| argument == "--lists");
     let only_small = args.iter().any(|argument| argument == "--small");
+    let only_flows = args.iter().any(|argument| argument == "--flows");
     let api = fake_api::start();
     for dark in [false, true] {
         if only.as_deref().is_some_and(|only| (only == "dark") != dark) {
@@ -546,6 +547,10 @@ fn main() {
         }
         if only_small {
             run_small(dark, &out);
+            continue;
+        }
+        if only_flows {
+            run_flows(dark, &out);
             continue;
         }
         if only_lists {
@@ -1194,4 +1199,81 @@ fn run_scroll(dark: bool, out: &Path) {
     h.go(Route::Settings);
     wheel(&mut h, 800., 500., -500.);
     h.shot("64-settings-wheel");
+}
+
+fn run_flows(dark: bool, out: &Path) {
+    let (mut h, directory) = build(dark, out, 1280.0, 800.0, None);
+    let mut store = Store::open(&directory.path().join("missal.db")).expect("open");
+    let fresh = store
+        .create_fir(&missal_core::Fir {
+            fir_no: "120/2026".to_owned(),
+            date: "01-12-2026".to_owned(),
+            incident_date: "30-11-2026".to_owned(),
+            offence: "چوری ۳۷۹ ت پ".to_owned(),
+            accused: vec!["نامعلوم".to_owned()],
+            ..Default::default()
+        })
+        .expect("create")
+        .id;
+    drop(store);
+    h.with_window(|_, cx| {
+        Models::get(cx).firs.update(cx, |firs, cx| firs.reload(cx));
+    });
+    h.idle();
+    h.go(Route::Fir(fresh));
+    h.idle();
+    h.shot("80-empty-workspace");
+
+    h.go(Route::Firs);
+    h.with_window(|window, cx| window.right_click(("fir-row", 1usize), cx));
+    h.click("row-status");
+    h.shot("81-row-status-menu");
+    h.press("escape");
+    h.with_window(|window, cx| window.right_click(("fir-row", 2usize), cx));
+    h.click("row-delete");
+    h.shot("82-deleted-undo");
+    h.with_window(|_, cx| {
+        let toasts = shell(cx).read(cx).toasts().clone();
+        toasts.update(cx, |toasts, cx| toasts.clear(cx));
+    });
+
+    h.with_window(|window, cx| {
+        window.click(("row-select-cell", 0usize), cx);
+        window.click(("row-select-cell", 3usize), cx);
+    });
+    h.click("status-selected");
+    h.shot("83-bulk-status-menu");
+    h.click("set-status-Closed");
+    h.idle();
+    h.shot("84-bulk-status-set");
+    h.with_window(|_, cx| {
+        let toasts = shell(cx).read(cx).toasts().clone();
+        toasts.update(cx, |toasts, cx| toasts.clear(cx));
+    });
+    h.press("escape");
+
+    h.go(Route::Fir(FirId::new(3).expect("id")));
+    h.press("secondary-p");
+    h.wait_for_preview();
+    h.click("preview-print");
+    h.shot("85-print-empty-fields");
+    h.press("escape");
+    h.reset();
+
+    h.go(Route::Fir(FirId::new(3).expect("id")));
+    h.with_window(|window, cx| {
+        let workspace = shell(cx).read(cx).workspace().expect("workspace");
+        let editor = workspace.read(cx).editor().clone();
+        let handle = editor.read(cx).focus_handle_ref().clone();
+        window.focus(&handle, cx);
+    });
+    h.press("ctrl-end");
+    h.with_window(|window, cx| window.input(" نیا متن", cx));
+    h.shot("86-typing");
+    h.go(Route::Firs);
+    h.idle();
+    h.shot("87-left-after-typing");
+    h.go(Route::Fir(FirId::new(3).expect("id")));
+    h.idle();
+    h.shot("88-came-back");
 }

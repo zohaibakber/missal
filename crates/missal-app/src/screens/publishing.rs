@@ -109,9 +109,9 @@ fn state_label(state: &PublishState) -> &'static str {
 fn state_intent(state: &PublishState) -> Intent {
     match state {
         PublishState::Current => Intent::Success,
-        PublishState::Changed | PublishState::NotPublished => Intent::Info,
+        PublishState::Changed => Intent::Info,
         PublishState::NameInLibrary | PublishState::Behind { .. } => Intent::Warning,
-        PublishState::NotInstalled => Intent::Neutral,
+        PublishState::NotPublished | PublishState::NotInstalled => Intent::Neutral,
     }
 }
 

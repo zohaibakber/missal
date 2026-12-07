@@ -187,76 +187,43 @@ fn plain_text(editor: &Entity<missal_editor::Editor>, cx: &mut TestAppContext) -
 }
 
 #[gpui_kit::test]
-fn unsaved_document_edits_are_drafted_and_recovered_after_a_crash(cx: &mut TestAppContext) {
+fn documents_save_once_typing_pauses(cx: &mut TestAppContext) {
     let fixture = boot(cx, 4);
     let fir = FirId::new(3).unwrap();
     fixture.go(cx, Route::Fir(fir));
     let workspace = cx.update(|cx| fixture.shell.read(cx).workspace().unwrap());
     let editor = cx.update(|cx| workspace.read(cx).editor().clone());
     let id = cx.update(|cx| workspace.read(cx).active().unwrap());
-    let key = DraftKey::FirDocument(id);
-    let draft = |fixture: &Fixture| Store::open(&fixture.database).unwrap().draft(key).unwrap();
+    let stored = |fixture: &Fixture| {
+        Store::open(&fixture.database)
+            .unwrap()
+            .fir_document(id)
+            .unwrap()
+            .document
+            .projections()
+            .plain_text
+    };
     fixture.with(cx, |window, cx| {
         missal_app::editor::focus(&editor, window, cx)
     });
-    fixture.type_text(cx, "zzdraft");
-    cx.executor().advance_clock(IDLE / 2);
+    fixture.type_text(cx, "zzsave");
+    cx.executor().advance_clock(IDLE / 4);
     fixture.settle(cx);
-    assert_eq!(
-        draft(&fixture),
-        None,
-        "typing is not interrupted by a write"
-    );
-    fixture.type_text(cx, "zz");
-    cx.executor().advance_clock(IDLE / 2 + IDLE / 4);
-    fixture.settle(cx);
-    assert_eq!(
-        draft(&fixture),
-        None,
-        "each keystroke pushes the write back"
-    );
-    cx.executor().advance_clock(IDLE);
-    fixture.settle(cx);
-    let written = draft(&fixture).expect("an idle editor writes a draft");
     assert!(
-        written
-            .document
-            .projections()
-            .plain_text
-            .contains("zzdraftzz")
+        !stored(&fixture).contains("zzsave"),
+        "typing is not interrupted"
     );
-
-    fixture.with(cx, |_, cx| {
-        fixture
-            .models
-            .nav
-            .update(cx, |nav, cx| nav.replace_unguarded(Route::Firs, cx))
-    });
-    fixture.go(cx, Route::Fir(fir));
-    let workspace = cx.update(|cx| fixture.shell.read(cx).workspace().unwrap());
-    assert_eq!(cx.update(|cx| workspace.read(cx).active()), Some(id));
-    assert!(cx.update(|cx| editor.read(cx).is_dirty()));
-    assert!(plain_text(&editor, cx).contains("zzdraftzz"));
-    assert!(cx.update(|cx| workspace.read(cx).is_dirty(cx)));
-    let saved = Store::open(&fixture.database)
-        .unwrap()
-        .fir_document(id)
-        .unwrap();
-    assert!(!saved.document.projections().plain_text.contains("zzdraft"));
-
-    fixture.press(cx, "secondary-s");
+    cx.executor().advance_clock(IDLE * 2);
+    fixture.settle(cx);
+    assert!(stored(&fixture).contains("zzsave"));
     assert!(!cx.update(|cx| editor.read(cx).is_dirty()));
-    assert_eq!(draft(&fixture), None, "saving clears the draft");
-    let saved = Store::open(&fixture.database)
-        .unwrap()
-        .fir_document(id)
-        .unwrap();
-    assert!(
-        saved
-            .document
-            .projections()
-            .plain_text
-            .contains("zzdraftzz")
+    assert_eq!(
+        Store::open(&fixture.database)
+            .unwrap()
+            .draft(DraftKey::FirDocument(id))
+            .unwrap(),
+        None,
+        "a saved document leaves no draft"
     );
 }
 

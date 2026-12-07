@@ -183,6 +183,7 @@ pub struct PrintPreview {
     page_input: Entity<TextInput>,
     page_editing: bool,
     busy: Option<Busy>,
+    confirm_empty: bool,
     show_skeleton: bool,
     menu: Option<Entity<PopupList>>,
     zoom_bounds: Rc<std::cell::Cell<Bounds<Pixels>>>,
@@ -266,7 +267,12 @@ impl PrintPreview {
             }),
         };
         let mut viewport = window.viewport_size();
-        viewport.width -= px(PANEL_WIDTH + 1.0) + crate::ui::sidebar::rail_width(window, cx);
+        let sidebar = if Models::get(cx).prefs.read(cx).read().sidebar_hidden {
+            px(0.)
+        } else {
+            px(crate::theme::SIDEBAR_WIDTH + 1.0)
+        };
+        viewport.width -= px(PANEL_WIDTH + 1.0) + sidebar;
         viewport.height -= px(crate::theme::HEADER_HEIGHT);
         let mut preview = PrintPreview {
             documents_scroll: gpui_kit::ScrollHandle::new(),
@@ -293,6 +299,7 @@ impl PrintPreview {
             page_input,
             page_editing: false,
             busy: None,
+            confirm_empty: false,
             show_skeleton: false,
             menu: None,
             zoom_bounds: Rc::new(std::cell::Cell::new(Bounds::default())),
@@ -969,6 +976,13 @@ impl PrintPreview {
         if self.busy.is_some() {
             return;
         }
+        let fir = self.plan.as_ref().and_then(|plan| plan.fir).is_some();
+        if fir && !self.confirm_empty && !self.empty_fields().is_empty() {
+            self.confirm_empty = true;
+            cx.notify();
+            return;
+        }
+        self.confirm_empty = false;
         let Some(pages) = self.selected_pages() else {
             return;
         };
@@ -1116,6 +1130,7 @@ impl PrintPreview {
                 Attr::Color(to_rgba(palette.ink)),
             );
         let fill = self.plan.as_ref().and_then(|plan| plan.fir).is_some();
+        let confirm = self.confirm_empty;
         Some(
             v_flex()
                 .id("print-warning")
@@ -1126,7 +1141,11 @@ impl PrintPreview {
                 .gap(px(10.))
                 .rounded(px(crate::theme::RADIUS_XL))
                 .border_1()
-                .border_color(palette.line)
+                .border_color(if confirm {
+                    palette.notice
+                } else {
+                    palette.line
+                })
                 .bg(palette.surface)
                 .shadow(palette.shadow_xs())
                 .child(
@@ -1169,13 +1188,37 @@ impl PrintPreview {
                                 ),
                         ),
                 )
+                .when(confirm, |this| {
+                    this.child(
+                        div()
+                            .text_size(px(13.))
+                            .line_height(px(18.))
+                            .text_color(palette.ink)
+                            .child("Print with the names showing?"),
+                    )
+                })
                 .when(fill, |this| {
                     this.child(
-                        button("print-fill-in", "Fill them in")
-                            .outline()
-                            .sm()
-                            .icon(IconName::Pencil)
-                            .on_click(cx.listener(|this, _, _, cx| this.fill_in(cx))),
+                        h_flex()
+                            .gap(px(8.))
+                            .child(
+                                button("print-fill-in", "Fill them in")
+                                    .when(confirm, |button| button.primary())
+                                    .when(!confirm, |button| button.outline())
+                                    .sm()
+                                    .icon(IconName::Pencil)
+                                    .on_click(cx.listener(|this, _, _, cx| this.fill_in(cx))),
+                            )
+                            .when(confirm, |this| {
+                                this.child(
+                                    button("print-anyway", "Print anyway")
+                                        .ghost()
+                                        .sm()
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.print(window, cx)
+                                        })),
+                                )
+                            }),
                     )
                 })
                 .into_any_element(),
@@ -1396,18 +1439,27 @@ impl PrintPreview {
                     })
                     .into_any_element()
             }
-            State::Failed(message) => empty_state(
-                IconName::TriangleAlert,
-                "Couldn’t prepare the preview",
-                Some(message.clone().into()),
-                Some(
-                    button("preview-retry", "Try again")
-                        .outline()
-                        .on_click(cx.listener(|this, _, window, cx| this.retry(window, cx)))
-                        .into_any_element(),
-                ),
-            )
-            .into_any_element(),
+            State::Failed(message) => {
+                empty_state(
+                    IconName::TriangleAlert,
+                    "Couldn’t prepare the preview",
+                    Some(message.clone().into()),
+                    Some(
+                        h_flex()
+                            .gap(px(8.))
+                            .child(
+                                button("preview-back", "Go back")
+                                    .primary()
+                                    .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
+                            )
+                            .child(button("preview-retry", "Try again").outline().on_click(
+                                cx.listener(|this, _, window, cx| this.retry(window, cx)),
+                            ))
+                            .into_any_element(),
+                    ),
+                )
+                .into_any_element()
+            }
             State::Ready(_) if self.document_count() == 0 => empty_state(
                 IconName::Printer,
                 "Nothing to print",
@@ -1920,11 +1972,18 @@ impl HeaderSource for PrintPreview {
                     .on_click(cx.listener(|this, _, window, cx| this.export_pdf(window, cx))),
             )
             .action(
-                primary_sm("preview-print", "Print")
-                    .icon(IconName::Printer)
-                    .keys("Mod+P")
-                    .disabled(!ready || busy.is_some())
-                    .on_click(cx.listener(|this, _, window, cx| this.print(window, cx))),
+                primary_sm(
+                    "preview-print",
+                    if self.confirm_empty {
+                        "Print anyway"
+                    } else {
+                        "Print"
+                    },
+                )
+                .icon(IconName::Printer)
+                .keys("Mod+P")
+                .disabled(!ready || busy.is_some())
+                .on_click(cx.listener(|this, _, window, cx| this.print(window, cx))),
             )
     }
 }

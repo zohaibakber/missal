@@ -24,7 +24,6 @@ const USER_ROW: f32 = 36.;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum UserMenuSlot {
     Sidebar,
-    Rail,
     Header,
 }
 
@@ -214,11 +213,6 @@ pub fn user_menu(slot: UserMenuSlot, cx: &App) -> AnyElement {
                 open: false,
                 on_click: None,
             },
-            Anchor::BottomLeft,
-            profile,
-        ),
-        UserMenuSlot::Rail => attach(
-            avatar_button(name, profile.as_ref()),
             Anchor::BottomLeft,
             profile,
         ),

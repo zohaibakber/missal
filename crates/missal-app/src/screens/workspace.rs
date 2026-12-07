@@ -34,14 +34,14 @@ use crate::state::catalog::CatalogEvent;
 use crate::state::firs::FirsEvent;
 use crate::state::rows::fold_for_search;
 use crate::state::{Models, Route, run_db_in, toast_error, toast_success, toast_warning};
-use crate::theme::{Palette, RAIL_WIDTH};
-use crate::ui::dialogs::{Choice, Tone, confirm_delete, open_choice};
+use crate::theme::Palette;
+use crate::ui::dialogs::confirm_delete;
 use crate::ui::input::{Kind, field_input};
 use crate::ui::menu::{menu_item, menu_popup, menu_separator};
 use crate::ui::print_preview::{PreviewDocument, PrintRequest};
 use crate::ui::{
     IconButton, SaveState, UrRole, button, checkbox, count_badge, dirty_dot, empty_state,
-    icon_button, save_state, section_label, sized_icon, skeleton_bar, ur_label,
+    icon_button, save_state, sized_icon, skeleton_bar, ur_label,
 };
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -64,6 +64,9 @@ enum Menu {
     More,
     Document(FirDocumentId),
 }
+
+const SAVE_IDLE: Duration = Duration::from_millis(1000);
+const SAVE_MAX_WAIT: Duration = Duration::from_secs(5);
 
 type Continuation =
     Box<dyn FnOnce(&mut WorkspaceScreen, &mut Window, &mut Context<WorkspaceScreen>)>;
@@ -114,12 +117,11 @@ impl RenderOnce for AddRow {
         h_flex()
             .id("add-templates-trigger")
             .h(px(crate::theme::SIDEBAR_ITEM))
-            .mx(px(8.))
-            .my(px(4.))
+            .my(px(2.))
             .px(px(8.))
             .gap(px(8.))
             .items_center()
-            .rounded(px(crate::theme::RADIUS_LG))
+            .rounded(px(crate::theme::RADIUS))
             .text_size(px(14.))
             .line_height(px(20.))
             .text_color(if self.open {
@@ -128,9 +130,9 @@ impl RenderOnce for AddRow {
                 palette.sidebar_ink
             })
             .cursor_pointer()
-            .when(self.open, |this| this.bg(palette.hover))
-            .hover(move |s| s.bg(palette.hover).text_color(ink))
-            .active(move |s| s.bg(palette.hover))
+            .when(self.open, |this| this.bg(palette.sidebar_hover))
+            .hover(move |s| s.bg(palette.sidebar_hover).text_color(ink))
+            .active(move |s| s.bg(palette.sidebar_hover))
             .role(gpui_kit::accesskit::Role::Button)
             .aria_label("Add document")
             .child(sized_icon(
@@ -145,7 +147,10 @@ impl RenderOnce for AddRow {
 }
 
 pub struct WorkspaceScreen {
-    rail_scroll: gpui_kit::ScrollHandle,
+    documents_view: Option<gpui_kit::Entity<DocumentsSection>>,
+    save_task: Option<Task<()>>,
+    save_failed: bool,
+    first_unsaved: Option<std::time::Instant>,
     add_template_scroll: gpui_kit::ScrollHandle,
     models: Models,
     id: FirId,
@@ -192,8 +197,10 @@ impl WorkspaceScreen {
     ) -> WorkspaceScreen {
         let editor = editor::shared(window, cx);
         editor.update(cx, |editor, cx| editor.set_mode_toggle(true, cx));
-        let editor_subscription =
-            cx.subscribe(&editor, |this, _, event: &EditorEvent, cx| match event {
+        let editor_subscription = cx.subscribe_in(
+            &editor,
+            window,
+            |this, _, event: &EditorEvent, window, cx| match event {
                 EditorEvent::DirtyChanged(dirty) => {
                     this.editor_dirty = *dirty;
                     this.refresh_references(cx);
@@ -207,9 +214,11 @@ impl WorkspaceScreen {
                 EditorEvent::Edited => {
                     this.schedule_references(cx);
                     autosave::edited(this, cx);
+                    this.schedule_save(window, cx);
                 }
                 EditorEvent::SaveRequested => {}
-            });
+            },
+        );
         let add_search = field_input(window, cx, Kind::SearchRtl, "تلاش…", "");
         let panel = cx.new(|cx| FieldsPanel::new(models.clone(), id, window, cx));
         let subscriptions = vec![
@@ -264,7 +273,6 @@ impl WorkspaceScreen {
             ),
         ];
         let mut screen = WorkspaceScreen {
-            rail_scroll: gpui_kit::ScrollHandle::new(),
             add_template_scroll: gpui_kit::ScrollHandle::new(),
             models,
             id,
@@ -281,6 +289,10 @@ impl WorkspaceScreen {
             editor_dirty: false,
             saving: false,
             autosave: Autosave::default(),
+            documents_view: None,
+            save_task: None,
+            save_failed: false,
+            first_unsaved: None,
             slow: false,
             add_open: false,
             add_selected: HashSet::new(),
@@ -614,39 +626,39 @@ impl WorkspaceScreen {
             self.open_document(id, window, cx);
             return;
         }
-        let weak = cx.entity().downgrade();
-        let discard = weak.clone();
-        let save = weak;
-        open_choice(
+        self.save_active(
             window,
             cx,
-            "Save changes first?",
-            "This document has unsaved changes.",
-            vec![
-                Choice::new("discard", "Don’t save", Tone::Ghost, move |window, cx| {
-                    discard
-                        .update(cx, |this, cx| {
-                            this.editor.update(cx, |editor, cx| editor.discard(cx));
-                            this.editor_dirty = false;
-                            this.autosave.discard(cx);
-                            this.open_document(id, window, cx);
-                        })
-                        .ok();
-                }),
-                Choice::new("cancel", "Cancel", Tone::Neutral, |_, _| {}),
-                Choice::new("save", "Save", Tone::Primary, move |window, cx| {
-                    save.update(cx, |this, cx| {
-                        this.save_active(
-                            window,
-                            cx,
-                            Some(Box::new(move |this, window, cx| {
-                                this.open_document(id, window, cx)
-                            })),
-                        );
-                    })
-                    .ok();
-                }),
-            ],
+            Some(Box::new(move |this, window, cx| {
+                this.open_document(id, window, cx)
+            })),
+        );
+    }
+
+    fn schedule_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let first = *self.first_unsaved.get_or_insert(now);
+        let wait = SAVE_IDLE.min(SAVE_MAX_WAIT.saturating_sub(now - first));
+        self.save_task = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            this.update_in(cx, |this, window, cx| {
+                this.save_task = None;
+                this.save_active(window, cx, None);
+            })
+            .ok();
+        }));
+    }
+
+    pub fn save_then(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        then: crate::state::nav::Then,
+    ) {
+        self.save_active(
+            window,
+            cx,
+            Some(Box::new(move |_, window, cx| then(window, cx))),
         );
     }
 
@@ -674,9 +686,15 @@ impl WorkspaceScreen {
         let Some((id, revision)) = self.loaded else {
             return;
         };
-        if self.saving || Some(id) != self.active {
+        if Some(id) != self.active {
             return;
         }
+        if self.saving {
+            self.schedule_save(window, cx);
+            return;
+        }
+        self.save_task = None;
+        self.first_unsaved = None;
         if !self.is_dirty(cx) {
             if let Some(then) = then {
                 then(self, window, cx);
@@ -694,6 +712,7 @@ impl WorkspaceScreen {
                 this.saving = false;
                 match result {
                     Ok(ack) => {
+                        this.save_failed = false;
                         this.loaded = Some((id, ack.revision));
                         this.editor
                             .update(cx, |editor, cx| editor.mark_saved(token, cx));
@@ -701,6 +720,7 @@ impl WorkspaceScreen {
                         this.autosave.saved(ack.revision);
                         if this.editor_dirty {
                             autosave::edited(this, cx);
+                            this.schedule_save(window, cx);
                         } else {
                             this.autosave.cancel();
                         }
@@ -717,6 +737,7 @@ impl WorkspaceScreen {
                         }
                     }
                     Err(error) => {
+                        this.save_failed = true;
                         autosave::resume(this, cx);
                         toast_error(window, cx, error.message());
                     }
@@ -1115,21 +1136,21 @@ impl WorkspaceScreen {
                         .content(move |_, _, cx| {
                             menu_screen.update(cx, |this, cx| this.document_menu(id, index, cx))
                         });
-                    let hover = palette.hover;
+                    let hover = palette.sidebar_hover;
                     h_flex()
                         .id(("document-row", index))
                         .test_support()
                         .group("document-row")
                         .flex_row_reverse()
-                        .h(px(36.))
-                        .mx(px(8.))
+                        .flex_none()
+                        .h(px(crate::theme::SIDEBAR_ITEM))
                         .px(px(8.))
                         .gap(px(8.))
                         .items_center()
-                        .rounded(px(crate::theme::RADIUS_LG))
+                        .rounded(px(crate::theme::RADIUS))
                         .cursor_pointer()
                         .when(active, |this| {
-                            this.bg(hover)
+                            this.bg(palette.sidebar_active)
                                 .when(rail_focused, |this| this.shadow(palette.focus_ring()))
                         })
                         .when(!active, |this| {
@@ -1201,9 +1222,9 @@ impl WorkspaceScreen {
             .id("workspace-rail")
             .key_context("DocumentRail")
             .track_focus(&self.rail_focus)
-            .w(px(RAIL_WIDTH))
+            .w_full()
             .flex_none()
-            .h_full()
+            .gap(px(2.))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if !this.rail_focus.is_focused(window) {
                     return;
@@ -1219,40 +1240,45 @@ impl WorkspaceScreen {
             .child(
                 h_flex()
                     .flex_none()
-                    .h(px(44.))
-                    .px(px(8.))
-                    .mb(px(8.))
+                    .gap(px(6.))
                     .items_center()
-                    .border_b_1()
-                    .border_color(palette.line)
-                    .child(section_label("Documents").child(count_badge(count))),
+                    .child(crate::ui::sidebar::group_label("Documents", &palette))
+                    .child(count_badge(count)),
             )
             .when(self.state == WorkspaceState::Loading, |this| {
                 this.when(self.slow, |this| {
                     this.child(
                         v_flex()
-                            .px(px(18.))
-                            .gap(px(26.))
-                            .pt(px(14.))
+                            .px(px(8.))
+                            .gap(px(20.))
+                            .pt(px(10.))
                             .items_end()
-                            .child(skeleton_bar(160., 12.))
-                            .child(skeleton_bar(132., 12.))
-                            .child(skeleton_bar(148., 12.)),
+                            .child(skeleton_bar(140., 12.))
+                            .child(skeleton_bar(112., 12.))
+                            .child(skeleton_bar(128., 12.)),
                     )
                 })
             })
             .when(self.state == WorkspaceState::Ready, |this| {
-                this.child(
-                    v_flex()
-                        .id("workspace-rail-scroll")
-                        .flex_1()
-                        .min_h_0()
-                        .child(v_flex().gap(px(4.)).children(rows))
-                        .child(add)
-                        .scroll_area_y(&self.rail_scroll),
-                )
+                this.children(rows).child(add)
             })
             .into_any_element()
+    }
+
+    pub fn documents_view(&mut self, cx: &mut Context<Self>) -> gpui_kit::AnyView {
+        if let Some(view) = &self.documents_view {
+            return view.clone().into();
+        }
+        let workspace = cx.entity();
+        let view = cx.new(|cx| {
+            let observation = cx.observe(&workspace, |_, _, cx| cx.notify());
+            DocumentsSection {
+                workspace: workspace.downgrade(),
+                _observation: observation,
+            }
+        });
+        self.documents_view = Some(view.clone());
+        view.into()
     }
 
     fn add_popover(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -1657,7 +1683,6 @@ impl Render for WorkspaceScreen {
             _ => {}
         }
         let panel_open = self.is_panel_open(window) && self.state == WorkspaceState::Ready;
-        let rail = self.documents_rail(&palette, window, cx);
         let canvas = self.canvas(&palette, cx);
         h_flex()
             .id("workspace")
@@ -1701,8 +1726,6 @@ impl Render for WorkspaceScreen {
                     cx.stop_propagation();
                 }
             }))
-            .child(rail)
-            .child(crate::ui::pane_divider())
             .child(
                 v_flex()
                     .flex_1()
@@ -1779,7 +1802,7 @@ impl crate::ui::titlebar::HeaderSource for WorkspaceScreen {
         }
         let state = if self.saving {
             SaveState::Saving
-        } else if self.is_dirty(cx) {
+        } else if self.save_failed && self.is_dirty(cx) {
             SaveState::Unsaved
         } else {
             SaveState::Saved
@@ -1841,5 +1864,21 @@ impl Autosaving for WorkspaceScreen {
 
     fn autosave_editor(&self) -> &Entity<Editor> {
         &self.editor
+    }
+}
+
+pub struct DocumentsSection {
+    workspace: WeakEntity<WorkspaceScreen>,
+    _observation: gpui_kit::Subscription,
+}
+
+impl Render for DocumentsSection {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *Palette::get(cx);
+        self.workspace
+            .update(cx, |workspace, cx| {
+                workspace.documents_rail(&palette, window, cx)
+            })
+            .unwrap_or_else(|_| div().into_any_element())
     }
 }

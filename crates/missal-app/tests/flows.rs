@@ -161,10 +161,13 @@ fn multi_select_delete_is_atomic_and_updates_the_list(cx: &mut TestAppContext) {
     });
     assert_eq!(cx.update(|cx| list.read(cx).selected_count()), 3);
     fixture.click(cx, "delete-selected");
-    fixture.click(cx, "confirm");
     assert_eq!(fixture.rows(cx), 7);
-    assert_eq!(fixture.db_firs().len(), 7);
     assert_eq!(cx.update(|cx| list.read(cx).selected_count()), 0);
+    assert_eq!(fixture.db_firs().len(), 10, "kept until Undo is gone");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(10));
+    fixture.settle(cx);
+    assert_eq!(fixture.db_firs().len(), 7);
 }
 
 #[gpui_kit::test]
@@ -215,35 +218,17 @@ fn workspace_edit_save_and_discard_flow(cx: &mut TestAppContext) {
     fixture.type_text(cx, "zzsaved");
     assert!(cx.update(|cx| editor.read(cx).is_dirty()));
     fixture.go(cx, Route::Settings);
-    assert_eq!(fixture.route(cx), Route::Fir(FirId::new(3).unwrap()));
-    fixture.click(cx, "keep");
-    fixture.press(cx, "secondary-s");
-    assert!(!cx.update(|cx| editor.read(cx).is_dirty()));
+    assert_eq!(
+        fixture.route(cx),
+        Route::Settings,
+        "leaving saves, no prompt"
+    );
     let after = Store::open(&fixture.database)
         .unwrap()
         .fir_document(id)
         .unwrap();
     assert_eq!(after.revision.get(), before.get() + 1);
     assert!(after.document.projections().plain_text.contains("zzsaved"));
-    fixture.with(cx, |window, cx| {
-        missal_app::editor::focus(&editor, window, cx)
-    });
-    fixture.type_text(cx, "zzdiscarded");
-    assert!(cx.update(|cx| editor.read(cx).is_dirty()));
-    fixture.go(cx, Route::Settings);
-    fixture.click(cx, "discard");
-    assert_eq!(fixture.route(cx), Route::Settings);
-    let stored = Store::open(&fixture.database)
-        .unwrap()
-        .fir_document(id)
-        .unwrap();
-    assert!(
-        !stored
-            .document
-            .projections()
-            .plain_text
-            .contains("zzdiscarded")
-    );
 }
 
 #[gpui_kit::test]

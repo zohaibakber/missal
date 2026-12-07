@@ -1,5 +1,5 @@
 use gpui_kit::{App, AppContext, Entity, Global, Window};
-use missal_editor::{Editor, EditorTheme};
+use missal_editor::{Editor, EditorTheme, PageColors};
 
 use crate::theme::Palette;
 
@@ -37,7 +37,7 @@ fn sync_theme(cx: &mut App) {
         surface: palette.surface,
         raised: palette.raised,
         canvas: palette.sunken,
-        paper: palette.paper,
+        paper: gpui_kit::white(),
         ink: palette.ink,
         ink_muted: palette.ink_muted,
         ink_faint: palette.ink_faint,
@@ -58,6 +58,21 @@ fn sync_theme(cx: &mut App) {
         find_match: crate::theme::hex_alpha(0xfacc15, if palette.dark { 0.3 } else { 0.42 }),
         find_current: crate::theme::hex_alpha(0xf97316, if palette.dark { 0.55 } else { 0.5 }),
         shadow: gpui_kit::black().opacity(if palette.dark { 0.48 } else { 0.06 }),
+        page: page_colors(&crate::theme::Palette::light()),
     }
     .install(cx);
+}
+
+fn page_colors(light: &Palette) -> PageColors {
+    PageColors {
+        ink: light.ink,
+        accent: light.accent,
+        field_wash: light.field_wash,
+        notice: light.notice,
+        notice_text: light.notice_text,
+        notice_wash: light.notice_wash,
+        selection: light.accent.opacity(0.22),
+        find_match: crate::theme::hex_alpha(0xfacc15, 0.42),
+        find_current: crate::theme::hex_alpha(0xf97316, 0.5),
+    }
 }

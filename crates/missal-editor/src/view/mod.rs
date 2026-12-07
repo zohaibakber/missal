@@ -34,7 +34,7 @@ use crate::model::{Change, EditorCore, Fragment, Selection, clip};
 pub use element::PagesElement;
 pub use find::FIND_CONTEXT;
 pub use keys::KEY_CONTEXT;
-pub use theme::EditorTheme;
+pub use theme::{EditorTheme, PageColors};
 
 pub const PAGE_GAP: f32 = 24.0;
 pub const CANVAS_PAD: f32 = 24.0;

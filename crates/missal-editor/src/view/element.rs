@@ -233,21 +233,22 @@ impl Element for PagesElement {
         let theme = super::theme::EditorTheme::get(cx);
         let names = self.editor.read(cx).fields.mode == missal_core::DisplayMode::Labels
             || self.editor.read(cx).fields.values.is_none();
-        let caret_color: Hsla = theme.ink;
+        let page = theme.page;
+        let caret_color: Hsla = page.ink;
         let options = PagePaint {
             zoom: scene.zoom,
             paper: None,
             show_fields: true,
-            field_text: Some(if names { theme.accent } else { theme.ink }),
-            field_background: Some(theme.field_wash),
-            unresolved_underline: Some(theme.notice),
+            field_text: Some(if names { page.accent } else { page.ink }),
+            field_background: Some(page.field_wash),
+            unresolved_underline: Some(page.notice),
             field_radius: 3.0,
-            empty_text: Some(theme.notice_text),
-            empty_background: Some(theme.notice_wash),
-            empty_underline: Some(theme.notice),
-            ink: Some(theme.ink),
+            empty_text: Some(page.notice_text),
+            empty_background: Some(page.notice_wash),
+            empty_underline: Some(page.notice),
+            ink: Some(page.ink),
         };
-        let selection_color = theme.selection;
+        let selection_color = page.selection;
         let paper_shadows = theme.paper_shadows();
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
             for (_, page_bounds) in &scene.pages {
@@ -257,10 +258,10 @@ impl Element for PagesElement {
             }
             let radius = gpui_kit::Corners::all(px((2.0 * scene.zoom).clamp(1.0, 3.0)));
             for rect in &scene.found {
-                window.paint_quad(fill(*rect, theme.find_match).corner_radii(radius));
+                window.paint_quad(fill(*rect, page.find_match).corner_radii(radius));
             }
             for rect in &scene.current {
-                window.paint_quad(fill(*rect, theme.find_current).corner_radii(radius));
+                window.paint_quad(fill(*rect, page.find_current).corner_radii(radius));
             }
             for rect in scene.cells.iter().chain(&scene.selection) {
                 window.paint_quad(fill(*rect, selection_color));
