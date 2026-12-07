@@ -129,13 +129,26 @@ impl Screen {
         }
     }
 
-    fn autosaver(&self) -> Option<crate::state::nav::Saver> {
+    fn autosaver(&self) -> Option<(crate::state::nav::Guard, crate::state::nav::Saver)> {
         match self {
             Screen::Workspace(view) => {
                 let view = view.clone();
-                Some(Rc::new(move |window, cx, then| {
-                    view.update(cx, |screen, cx| screen.save_then(window, cx, then));
-                }))
+                Some((
+                    Rc::new(|_| true),
+                    Rc::new(move |window, cx, then| {
+                        view.update(cx, |screen, cx| screen.save_then(window, cx, then));
+                    }),
+                ))
+            }
+            Screen::Templates(view) => {
+                let applies = view.clone();
+                let view = view.clone();
+                Some((
+                    Rc::new(move |cx| applies.read(cx).saves_itself(cx)),
+                    Rc::new(move |window, cx, then| {
+                        view.update(cx, |screen, cx| screen.save(window, then, cx));
+                    }),
+                ))
             }
             _ => None,
         }

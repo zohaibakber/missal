@@ -65,8 +65,8 @@ enum Menu {
     Document(FirDocumentId),
 }
 
-const SAVE_IDLE: Duration = Duration::from_millis(1000);
-const SAVE_MAX_WAIT: Duration = Duration::from_secs(5);
+pub const SAVE_IDLE: Duration = Duration::from_millis(1000);
+pub const SAVE_MAX_WAIT: Duration = Duration::from_secs(5);
 
 type Continuation =
     Box<dyn FnOnce(&mut WorkspaceScreen, &mut Window, &mut Context<WorkspaceScreen>)>;
@@ -849,6 +849,12 @@ impl WorkspaceScreen {
         );
     }
 
+    fn add_one(&mut self, id: TemplateId, window: &mut Window, cx: &mut Context<Self>) {
+        self.add_selected.clear();
+        self.add_selected.insert(id);
+        self.add_templates(window, cx);
+    }
+
     pub fn add_templates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids: Vec<TemplateId> = self.add_selected.iter().copied().collect();
         if ids.is_empty() {
@@ -1397,6 +1403,25 @@ impl WorkspaceScreen {
                                     cx.stop_propagation();
                                 }
                             }
+                            "enter" if !modified => {
+                                let added = keys_screen.update(cx, |this, cx| {
+                                    if !this.add_selected.is_empty() {
+                                        this.add_templates(window, cx);
+                                        return true;
+                                    }
+                                    let Some(row) = this.add_highlight else {
+                                        return false;
+                                    };
+                                    if let Some((id, false)) = ids.get(row).copied() {
+                                        this.add_one(id, window, cx);
+                                        return true;
+                                    }
+                                    false
+                                });
+                                if added {
+                                    cx.stop_propagation();
+                                }
+                            }
                             "escape" => {
                                 keys_screen
                                     .update(cx, |this, cx| this.close_add_templates(window, cx));
@@ -1444,11 +1469,16 @@ impl WorkspaceScreen {
                                         .when(highlighted, |this| this.bg(palette.hover))
                                         .when(added, |this| this.opacity(0.64))
                                         .when(!added, |this| {
+                                            let screen = screen.clone();
                                             this.cursor_pointer()
                                                 .hover(move |style| style.bg(palette.hover))
-                                                .on_click(cx.listener(move |_, _, _, cx| {
+                                                .on_click(cx.listener(move |_, _, window, cx| {
                                                     screen.update(cx, |this, cx| {
-                                                        this.toggle_template(id, cx)
+                                                        if this.add_selected.is_empty() {
+                                                            this.add_one(id, window, cx);
+                                                        } else {
+                                                            this.toggle_template(id, cx);
+                                                        }
                                                     });
                                                 }))
                                         })
@@ -1457,7 +1487,19 @@ impl WorkspaceScreen {
                                                 .disabled(true)
                                                 .into_any_element()
                                         } else {
-                                            checkbox(("add-check", id.get() as usize), checked)
+                                            div()
+                                                .id(("add-check-hit", id.get() as usize))
+                                                .flex_none()
+                                                .on_click(cx.listener(move |_, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    screen.update(cx, |this, cx| {
+                                                        this.toggle_template(id, cx)
+                                                    });
+                                                }))
+                                                .child(checkbox(
+                                                    ("add-check", id.get() as usize),
+                                                    checked,
+                                                ))
                                                 .into_any_element()
                                         })
                                         .child(
@@ -1520,7 +1562,7 @@ impl WorkspaceScreen {
                                         palette.ink_faint
                                     })
                                     .child(match selected_count {
-                                        0 => "Tick the templates to add".to_owned(),
+                                        0 => "Click one to add it, or tick several".to_owned(),
                                         n => format!("{n} selected"),
                                     }),
                             )

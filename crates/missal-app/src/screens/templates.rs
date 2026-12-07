@@ -69,6 +69,9 @@ pub struct TemplatePage {
     editor_dirty: bool,
     saving: bool,
     autosave: Autosave,
+    save_task: Option<gpui_kit::Task<()>>,
+    first_unsaved: Option<std::time::Instant>,
+    save_failed: bool,
     picking: bool,
     importing: bool,
     renaming: bool,
@@ -92,15 +95,23 @@ impl TemplatePage {
     ) -> TemplatePage {
         let title = title_input(window, cx, "Template name");
         let editor = crate::editor::shared(window, cx);
-        let editor_subscription =
-            cx.subscribe(&editor, |this, _, event: &EditorEvent, cx| match event {
+        let editor_subscription = cx.subscribe_in(
+            &editor,
+            window,
+            |this, _, event: &EditorEvent, window, cx| match event {
                 EditorEvent::DirtyChanged(dirty) => {
                     this.editor_dirty = *dirty;
                     cx.notify();
                 }
-                EditorEvent::Edited => autosave::edited(this, cx),
+                EditorEvent::Edited => {
+                    autosave::edited(this, cx);
+                    if this.saves_itself() {
+                        this.schedule_save(window, cx);
+                    }
+                }
                 _ => {}
-            });
+            },
+        );
         let title_subscription = cx.subscribe_in(
             &title,
             window,
@@ -122,6 +133,9 @@ impl TemplatePage {
             editor_dirty: false,
             saving: false,
             autosave: Autosave::default(),
+            save_task: None,
+            first_unsaved: None,
+            save_failed: false,
             picking: false,
             importing: false,
             renaming: id.is_none(),
@@ -518,6 +532,27 @@ impl TemplatePage {
         self.save_then(None, window, cx);
     }
 
+    pub fn saves_itself(&self) -> bool {
+        self.id.is_some() && self.review.is_none() && self.state == PageState::Ready
+    }
+
+    fn schedule_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let first = *self.first_unsaved.get_or_insert(now);
+        let wait = crate::screens::workspace::SAVE_IDLE
+            .min(crate::screens::workspace::SAVE_MAX_WAIT.saturating_sub(now - first));
+        self.save_task = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            this.update_in(cx, |this, window, cx| {
+                this.save_task = None;
+                if this.saves_itself() {
+                    this.save_then(None, window, cx);
+                }
+            })
+            .ok();
+        }));
+    }
+
     pub fn save_then(
         &mut self,
         then: Option<Continuation>,
@@ -525,9 +560,17 @@ impl TemplatePage {
         cx: &mut Context<Self>,
     ) {
         let name = self.title.read(cx).text().trim().to_owned();
-        if self.saving || self.state != PageState::Ready {
+        if self.state != PageState::Ready {
             return;
         }
+        if self.saving {
+            if self.saves_itself() {
+                self.schedule_save(window, cx);
+            }
+            return;
+        }
+        self.save_task = None;
+        self.first_unsaved = None;
         if name.is_empty() {
             if self.id.is_some() {
                 self.begin_rename(window, cx);
@@ -571,6 +614,7 @@ impl TemplatePage {
                         navigate_replace(Route::Template(new_id), cx);
                     }
                     Ok((None, Some(ack))) => {
+                        this.save_failed = false;
                         this.revision = Some(ack.revision);
                         this.initial_name = name.clone();
                         this.editor
@@ -579,6 +623,9 @@ impl TemplatePage {
                         this.autosave.saved(ack.revision);
                         if this.editor_dirty {
                             autosave::edited(this, cx);
+                            if this.saves_itself() {
+                                this.schedule_save(window, cx);
+                            }
                         } else {
                             this.autosave.cancel();
                         }
@@ -607,6 +654,7 @@ impl TemplatePage {
                     }
                     Ok(_) => {}
                     Err(error) => {
+                        this.save_failed = true;
                         autosave::resume(this, cx);
                         toast_error(window, cx, error.message());
                         cx.notify();
@@ -788,7 +836,7 @@ impl TemplatePage {
         }
         let state = if self.saving {
             SaveState::Saving
-        } else if dirty {
+        } else if dirty && self.save_failed {
             SaveState::Unsaved
         } else {
             SaveState::Saved
@@ -1145,6 +1193,12 @@ impl TemplatesScreen {
             Some(page) => page.update(cx, |page, cx| page.save_then(Some(then), window, cx)),
             None => then(window, cx),
         }
+    }
+
+    pub fn saves_itself(&self, cx: &App) -> bool {
+        self.page
+            .as_ref()
+            .is_some_and(|page| page.read(cx).saves_itself())
     }
 
     pub fn discard_draft(&mut self, cx: &mut Context<Self>) {

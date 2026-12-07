@@ -228,11 +228,19 @@ fn documents_save_once_typing_pauses(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_recovered_draft_undoes_to_the_saved_document_and_dont_save_drops_it(cx: &mut TestAppContext) {
+fn a_recovered_template_draft_undoes_to_the_saved_template_and_saves_on_leave(
+    cx: &mut TestAppContext,
+) {
     let fixture = boot(cx, 0);
     let template = cx.update(|cx| fixture.models.templates.read(cx).items.first().unwrap().id);
     let key = DraftKey::Template(template);
     let draft = |fixture: &Fixture| Store::open(&fixture.database).unwrap().draft(key).unwrap();
+    let stored = |fixture: &Fixture| {
+        Store::open(&fixture.database)
+            .unwrap()
+            .template(template)
+            .unwrap()
+    };
     fixture.go(cx, Route::Template(template));
     let editor = cx.update(|cx| {
         let page = fixture
@@ -251,29 +259,23 @@ fn a_recovered_draft_undoes_to_the_saved_document_and_dont_save_drops_it(cx: &mu
         missal_app::editor::focus(&editor, window, cx)
     });
     fixture.type_text(cx, "qqdraft");
-    cx.executor().advance_clock(IDLE * 2);
-    fixture.settle(cx);
-    assert!(draft(&fixture).is_some());
-
+    let edited = cx.update(|cx| editor.read(cx).document().clone());
     fixture.press(cx, "secondary-z");
-    cx.executor().advance_clock(IDLE * 2);
-    fixture.settle(cx);
-    assert_eq!(
-        draft(&fixture),
-        None,
-        "undoing back to the saved text drops the draft"
-    );
-    fixture.type_text(cx, "qqdraft");
-    cx.executor().advance_clock(IDLE * 2);
-    fixture.settle(cx);
-    assert!(draft(&fixture).is_some());
-
+    assert_eq!(plain_text(&editor, cx), original);
     fixture.with(cx, |_, cx| {
         fixture
             .models
             .nav
             .update(cx, |nav, cx| nav.replace_unguarded(Route::Templates, cx))
     });
+    let revision = stored(&fixture).revision;
+    assert!(
+        Store::open(&fixture.database)
+            .unwrap()
+            .put_draft(key, revision, &edited)
+            .unwrap()
+    );
+
     fixture.go(cx, Route::Template(template));
     assert!(plain_text(&editor, cx).contains("qqdraft"));
     assert!(cx.update(|cx| editor.read(cx).is_dirty()));
@@ -287,11 +289,14 @@ fn a_recovered_draft_undoes_to_the_saved_document_and_dont_save_drops_it(cx: &mu
     assert!(plain_text(&editor, cx).contains("qqdraft"));
 
     fixture.go(cx, Route::Settings);
-    assert_eq!(fixture.route(cx), Route::Template(template));
-    fixture.click(cx, "discard");
+    fixture.settle(cx);
     assert_eq!(fixture.route(cx), Route::Settings);
-    assert_eq!(draft(&fixture), None, "Don't save drops the draft");
-    fixture.go(cx, Route::Template(template));
-    assert_eq!(plain_text(&editor, cx), original);
-    assert!(!cx.update(|cx| editor.read(cx).is_dirty()));
+    assert_eq!(draft(&fixture), None, "saving drops the draft");
+    assert!(
+        stored(&fixture)
+            .document
+            .projections()
+            .plain_text
+            .contains("qqdraft")
+    );
 }
