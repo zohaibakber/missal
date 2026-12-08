@@ -11,7 +11,6 @@ use gpui_kit::{
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, RenderOnce, SharedString,
     StatefulInteractiveElement, Styled, Window, div, px,
 };
-use missal_core::DisplayMode;
 use missal_core::document::{Align, ListType, TextFormat};
 use missal_text::label;
 
@@ -356,31 +355,6 @@ impl Editor {
             .into_any_element()
     }
 
-    fn mode_toggle(&self, _theme: EditorTheme, cx: &mut Context<Self>) -> AnyElement {
-        let entity = cx.entity();
-        let names = self.fields.mode == DisplayMode::Labels;
-        tool(
-            "editor-mode-names",
-            IconName::Tag,
-            if names {
-                "Show values"
-            } else {
-                "Show field names"
-            },
-        )
-        .keys("Mod+Shift+L")
-        .toggled(names)
-        .on_click(move |_, _, cx| {
-            let mode = if names {
-                DisplayMode::Values
-            } else {
-                DisplayMode::Labels
-            };
-            entity.update(cx, |editor, cx| editor.request_mode(mode, cx));
-        })
-        .into_any_element()
-    }
-
     pub(crate) fn render_toolbar(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = EditorTheme::get(cx);
         let entity = cx.entity();
@@ -490,7 +464,6 @@ impl Editor {
                         }
                     })),
             );
-        let mode = self.mode_toggle.then(|| self.mode_toggle(theme, cx));
         h_flex()
             .id("editor-bar")
             .flex_none()
@@ -508,8 +481,6 @@ impl Editor {
             .child(history)
             .child(separator(theme.line))
             .child(bar)
-            .child(div().flex_1().min_w(px(8.)))
-            .children(mode)
             .into_any_element()
     }
 

@@ -14,7 +14,6 @@ use crate::auth::{AuthModel, open_purchase, sign_out, trial_days_left, trial_lab
 use crate::prefs::ThemeChoice;
 use crate::state::{Models, Route};
 use crate::theme::Palette;
-use crate::ui::account::open_change_password;
 use crate::ui::popup_menu::{MenuContent, MenuEntry, MenuSwitchOption, MenuTrigger, menu};
 use crate::ui::{ClickHandler, IconButton, icon_button, sidebar_menu_button};
 
@@ -31,7 +30,6 @@ pub enum UserMenuSlot {
 struct Profile {
     name: SharedString,
     email: SharedString,
-    admin: bool,
     trial: Option<SharedString>,
     purchase: bool,
 }
@@ -43,7 +41,6 @@ fn profile(cx: &App) -> Option<Profile> {
     Some(Profile {
         name: account.display_name().to_owned().into(),
         email: account.email.clone().into(),
-        admin: account.role.is_admin(),
         trial: trial_days_left(account).map(|days| trial_label(days).into()),
         purchase: auth.purchase_url().is_some(),
     })
@@ -99,26 +96,6 @@ fn rows(menu: MenuContent, profile: Option<&Profile>, theme: ThemeChoice) -> Men
     menu.separator()
         .switch("Theme", theme_options(), selected)
         .separator()
-        .when(profile.is_some(), |menu| {
-            menu.item(
-                MenuEntry::new("account-password", "Change password…", open_change_password)
-                    .icon(IconName::KeyRound),
-            )
-        })
-        .when(profile.is_some_and(|profile| profile.admin), |menu| {
-            menu.item(
-                MenuEntry::new("account-people", "People", |window, cx| {
-                    navigate(Route::People, window, cx)
-                })
-                .icon(IconName::Users),
-            )
-            .item(
-                MenuEntry::new("account-publishing", "Publishing", |window, cx| {
-                    navigate(Route::Publishing, window, cx)
-                })
-                .icon(IconName::CloudUpload),
-            )
-        })
         .item(
             MenuEntry::new("account-settings", "Settings", |window, cx| {
                 navigate(Route::Settings, window, cx)

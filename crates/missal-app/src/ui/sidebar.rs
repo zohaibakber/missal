@@ -3,8 +3,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, AnyView, App, ElementId, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use crate::app::{navigate, show_shortcuts};
@@ -25,11 +25,10 @@ const RECENT_LIMIT: usize = 6;
 #[derive(IntoElement)]
 pub struct Sidebar {
     route: Route,
-    documents: Option<AnyView>,
 }
 
-pub fn sidebar(route: Route, documents: Option<AnyView>) -> Sidebar {
-    Sidebar { route, documents }
+pub fn sidebar(route: Route) -> Sidebar {
+    Sidebar { route }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -128,7 +127,7 @@ fn nav_item(
     .into_any_element()
 }
 
-pub fn group_label(text: &'static str, palette: &Palette) -> AnyElement {
+fn group_label(text: &'static str, palette: &Palette) -> AnyElement {
     h_flex()
         .flex_none()
         .h(px(SIDEBAR_ITEM))
@@ -278,10 +277,6 @@ impl RenderOnce for Sidebar {
                     .min_h_0()
                     .gap(px(2.))
                     .overflow_y_scroll()
-                    .children(
-                        self.documents
-                            .map(|documents| v_flex().flex_none().pt(px(8.)).child(documents)),
-                    )
                     .when(has_recent, |this| {
                         this.child(div().flex_none().h(px(8.)))
                             .child(group_label("Recent", &palette))

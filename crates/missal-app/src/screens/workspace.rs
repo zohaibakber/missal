@@ -26,9 +26,7 @@ use crate::app::{navigate, navigate_replace, open_print_preview};
 use crate::autosave::{self, Autosave, Autosaving};
 use crate::editor;
 use crate::packet;
-use crate::screens::fields_panel::{
-    AUTO_HIDE_BELOW, FieldsPanel, FieldsPanelEvent, FieldsTab, take_pending_fields,
-};
+use crate::screens::fields_panel::{FieldsPanel, FieldsPanelEvent, FieldsTab, take_pending_fields};
 use crate::shortcuts::*;
 use crate::state::catalog::CatalogEvent;
 use crate::state::firs::FirsEvent;
@@ -41,7 +39,7 @@ use crate::ui::menu::{menu_item, menu_popup, menu_separator};
 use crate::ui::print_preview::{PreviewDocument, PrintRequest};
 use crate::ui::{
     IconButton, SaveState, UrRole, button, checkbox, count_badge, dirty_dot, empty_state,
-    icon_button, save_state, sized_icon, skeleton_bar, ur_label,
+    icon_button, save_state, section_label, sized_icon, skeleton_bar, ur_label,
 };
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -94,60 +92,7 @@ impl RenderOnce for Trigger {
     }
 }
 
-#[derive(IntoElement)]
-struct AddRow {
-    open: bool,
-}
-
-impl Selectable for AddRow {
-    fn selected(mut self, selected: bool) -> Self {
-        self.open = selected;
-        self
-    }
-
-    fn is_selected(&self) -> bool {
-        self.open
-    }
-}
-
-impl RenderOnce for AddRow {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let palette = *Palette::get(cx);
-        let ink = palette.ink;
-        h_flex()
-            .id("add-templates-trigger")
-            .h(px(crate::theme::SIDEBAR_ITEM))
-            .my(px(2.))
-            .px(px(10.))
-            .gap(px(8.))
-            .items_center()
-            .rounded(px(crate::theme::RADIUS_LG))
-            .text_size(px(14.))
-            .line_height(px(20.))
-            .text_color(if self.open {
-                palette.ink
-            } else {
-                palette.sidebar_ink
-            })
-            .cursor_pointer()
-            .when(self.open, |this| this.bg(palette.sidebar_hover))
-            .hover(move |s| s.bg(palette.sidebar_hover).text_color(ink))
-            .active(move |s| s.bg(palette.sidebar_hover))
-            .role(gpui_kit::accesskit::Role::Button)
-            .aria_label("Add document")
-            .child(sized_icon(
-                IconName::Plus,
-                crate::theme::ICON,
-                palette.ink.opacity(0.8),
-            ))
-            .child(div().flex_1().child("Add document"))
-            .child(crate::ui::kbd("A"))
-            .test_support()
-    }
-}
-
 pub struct WorkspaceScreen {
-    documents_view: Option<gpui_kit::Entity<DocumentsSection>>,
     save_task: Option<Task<()>>,
     save_failed: bool,
     first_unsaved: Option<std::time::Instant>,
@@ -175,7 +120,7 @@ pub struct WorkspaceScreen {
     add_query: String,
     menu: Option<Menu>,
     panel: Entity<FieldsPanel>,
-    panel_choice: Option<bool>,
+    fields_open: bool,
     references_task: Option<Task<()>>,
     prewarm: Option<Prewarm>,
     _subscriptions: Vec<Subscription>,
@@ -196,7 +141,6 @@ impl WorkspaceScreen {
         cx: &mut Context<Self>,
     ) -> WorkspaceScreen {
         let editor = editor::shared(window, cx);
-        editor.update(cx, |editor, cx| editor.set_mode_toggle(true, cx));
         let editor_subscription = cx.subscribe_in(
             &editor,
             window,
@@ -289,7 +233,6 @@ impl WorkspaceScreen {
             editor_dirty: false,
             saving: false,
             autosave: Autosave::default(),
-            documents_view: None,
             save_task: None,
             save_failed: false,
             first_unsaved: None,
@@ -301,7 +244,7 @@ impl WorkspaceScreen {
             add_query: String::new(),
             menu: None,
             panel,
-            panel_choice: None,
+            fields_open: false,
             references_task: None,
             prewarm: None,
             _subscriptions: subscriptions,
@@ -394,19 +337,17 @@ impl WorkspaceScreen {
         &self.panel
     }
 
-    pub fn is_panel_open(&self, window: &Window) -> bool {
-        self.panel_choice
-            .unwrap_or_else(|| f32::from(window.viewport_size().width) >= AUTO_HIDE_BELOW)
+    pub fn is_panel_open(&self) -> bool {
+        self.fields_open
     }
 
-    pub fn toggle_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let open = self.is_panel_open(window);
-        self.panel_choice = Some(!open);
+    pub fn toggle_panel(&mut self, cx: &mut Context<Self>) {
+        self.fields_open = !self.fields_open;
         cx.notify();
     }
 
     pub fn show_fields(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.panel_choice = Some(true);
+        self.fields_open = true;
         self.refresh_references(cx);
         self.panel
             .update(cx, |panel, cx| panel.focus_first_empty(window, cx));
@@ -1026,7 +967,7 @@ impl WorkspaceScreen {
         if self.rail_focus.is_focused(window) {
             editor::focus(&self.editor, window, cx);
         } else if editor_focused {
-            if self.is_panel_open(window) {
+            if self.is_panel_open() {
                 window.focus(&panel_focus, cx);
             } else {
                 window.focus(&self.focus, cx);
@@ -1116,7 +1057,7 @@ impl WorkspaceScreen {
                     let menu_screen = cx.entity();
                     let more = Popover::new(("document-menu", index))
                         .appearance(false)
-                        .anchor(gpui_kit::Anchor::TopLeft)
+                        .anchor(gpui_kit::Anchor::TopRight)
                         .trigger(Trigger {
                             button: icon_button(
                                 ("document-actions", index),
@@ -1142,26 +1083,28 @@ impl WorkspaceScreen {
                         .content(move |_, _, cx| {
                             menu_screen.update(cx, |this, cx| this.document_menu(id, index, cx))
                         });
-                    let hover = palette.sidebar_hover;
-                    h_flex()
+                    let hover = palette.hover;
+                    let pressed = palette.pressed;
+                    let row = h_flex()
                         .id(("document-row", index))
                         .test_support()
                         .group("document-row")
                         .flex_row_reverse()
                         .flex_none()
-                        .h(px(crate::theme::SIDEBAR_ITEM))
+                        .h(px(crate::theme::ROW_HEIGHT))
                         .px(px(10.))
-                        .gap(px(8.))
+                        .gap(px(10.))
                         .items_center()
-                        .rounded(px(crate::theme::RADIUS_LG))
+                        .rounded(px(crate::theme::RADIUS))
                         .cursor_pointer()
                         .when(active, |this| {
-                            this.bg(palette.sidebar_active)
+                            this.bg(hover)
+                                .font_weight(FontWeight::MEDIUM)
                                 .when(rail_focused, |this| this.shadow(palette.focus_ring()))
                         })
                         .when(!active, |this| {
                             this.hover(move |style| style.bg(hover))
-                                .active(move |s| s.bg(hover))
+                                .active(move |s| s.bg(pressed))
                         })
                         .role(gpui_kit::accesskit::Role::ListItem)
                         .aria_label(SharedString::from(title.clone()))
@@ -1183,12 +1126,7 @@ impl WorkspaceScreen {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .text_color(if active {
-                                    palette.ink
-                                } else {
-                                    palette.sidebar_ink
-                                })
-                                .group_hover("document-row", |style| style.text_color(palette.ink))
+                                .text_color(palette.ink)
                                 .child(ur_label(title, UrRole::Body).truncate()),
                         )
                         .children((active && active_dirty).then(|| {
@@ -1219,18 +1157,21 @@ impl WorkspaceScreen {
                                 this.menu = Some(Menu::Document(id));
                                 cx.notify();
                             }),
-                        )
-                        .into_any_element()
+                        );
+                    div().flex_none().px(px(8.)).child(row).into_any_element()
                 })
                 .collect();
         let add = self.add_popover(&palette, cx);
+        let (number, status, offence) = self.identity(cx);
+        let ready = self.state == WorkspaceState::Ready;
         v_flex()
             .id("workspace-rail")
             .key_context("DocumentRail")
             .track_focus(&self.rail_focus)
-            .w_full()
+            .w(px(crate::theme::RAIL_WIDTH))
             .flex_none()
-            .gap(px(2.))
+            .h_full()
+            .bg(palette.surface)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if !this.rail_focus.is_focused(window) {
                     return;
@@ -1246,45 +1187,109 @@ impl WorkspaceScreen {
             .child(
                 h_flex()
                     .flex_none()
-                    .gap(px(6.))
+                    .h(px(44.))
                     .items_center()
-                    .child(crate::ui::sidebar::group_label("Documents", &palette))
-                    .child(count_badge(count)),
-            )
-            .when(self.state == WorkspaceState::Loading, |this| {
-                this.when(self.slow, |this| {
-                    this.child(
-                        v_flex()
-                            .px(px(8.))
-                            .gap(px(20.))
-                            .pt(px(10.))
-                            .items_end()
-                            .child(skeleton_bar(140., 12.))
-                            .child(skeleton_bar(112., 12.))
-                            .child(skeleton_bar(128., 12.)),
+                    .gap(px(8.))
+                    .pl(px(16.))
+                    .pr(px(8.))
+                    .border_b_1()
+                    .border_color(palette.line)
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(14.))
+                            .line_height(px(20.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(palette.ink)
+                            .child(
+                                missal_text::label(match number {
+                                    Some(number) => format!("FIR {number}"),
+                                    None => "FIR".to_owned(),
+                                })
+                                .ltr(),
+                            ),
                     )
-                })
-            })
-            .when(self.state == WorkspaceState::Ready, |this| {
-                this.children(rows).child(add)
-            })
+                    .children(status.map(crate::ui::status::status_pill))
+                    .child(div().flex_1())
+                    .when(ready, |this| this.child(add)),
+            )
+            .children(
+                offence
+                    .filter(|offence| !offence.trim().is_empty())
+                    .map(|offence| {
+                        div()
+                            .flex_none()
+                            .px(px(16.))
+                            .pt(px(12.))
+                            .text_color(palette.ink_muted)
+                            .child(ur_label(offence, UrRole::Body).truncate())
+                    }),
+            )
+            .child(div().flex_none().px(px(6.)).pt(px(8.)).child(
+                section_label("Documents").when(ready, |this| this.child(count_badge(count))),
+            ))
+            .child(
+                v_flex()
+                    .id("workspace-documents")
+                    .flex_1()
+                    .min_h_0()
+                    .gap(px(2.))
+                    .pb(px(8.))
+                    .overflow_y_scroll()
+                    .when(self.state == WorkspaceState::Loading && self.slow, |this| {
+                        this.child(
+                            v_flex()
+                                .px(px(18.))
+                                .gap(px(20.))
+                                .pt(px(10.))
+                                .items_end()
+                                .child(skeleton_bar(140., 12.))
+                                .child(skeleton_bar(112., 12.))
+                                .child(skeleton_bar(128., 12.)),
+                        )
+                    })
+                    .when(ready, |this| this.children(rows))
+                    .when(ready && count == 0, |this| {
+                        this.child(
+                            div()
+                                .px(px(16.))
+                                .py(px(6.))
+                                .text_size(px(14.))
+                                .line_height(px(20.))
+                                .text_color(palette.ink_muted)
+                                .child("No documents yet"),
+                        )
+                    }),
+            )
             .into_any_element()
     }
 
-    pub fn documents_view(&mut self, cx: &mut Context<Self>) -> gpui_kit::AnyView {
-        if let Some(view) = &self.documents_view {
-            return view.clone().into();
-        }
-        let workspace = cx.entity();
-        let view = cx.new(|cx| {
-            let observation = cx.observe(&workspace, |_, _, cx| cx.notify());
-            DocumentsSection {
-                workspace: workspace.downgrade(),
-                _observation: observation,
+    fn identity(
+        &self,
+        cx: &App,
+    ) -> (
+        Option<String>,
+        Option<missal_core::FirStatus>,
+        Option<String>,
+    ) {
+        match self.values.as_ref() {
+            Some(values) => {
+                let fir = &values.fir.fir;
+                (
+                    Some(fir.fir_no.clone()),
+                    Some(fir.status),
+                    Some(fir.offence.clone()),
+                )
             }
-        });
-        self.documents_view = Some(view.clone());
-        view.into()
+            None => match self.models.firs.read(cx).get(self.id) {
+                Some(row) => (
+                    Some(row.no.to_string()),
+                    Some(row.status),
+                    Some(row.offence.to_string()),
+                ),
+                None => (None, None, None),
+            },
+        }
     }
 
     fn add_popover(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -1314,13 +1319,23 @@ impl WorkspaceScreen {
         let search = self.add_search.clone();
         let highlight = self.add_highlight;
         let list_scroll = self.add_template_scroll.clone();
+        let search_focus = gpui_kit::Focusable::focus_handle(self.add_search.read(cx), cx);
         Popover::new("add-templates")
             .appearance(false)
-            .trigger(AddRow {
+            .trigger(Trigger {
+                button: icon_button("add-templates-trigger", IconName::Plus, "Add document")
+                    .keys("A")
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        if this.add_open {
+                            this.close_add_templates(window, cx);
+                        } else {
+                            this.open_add_templates(window, cx);
+                        }
+                    })),
                 open: self.add_open,
             })
-            .trigger_style(gpui_kit::StyleRefinement::default().w_full())
-            .anchor(gpui_kit::Anchor::TopLeft)
+            .anchor(gpui_kit::Anchor::TopRight)
+            .track_focus(&search_focus)
             .open(self.add_open)
             .on_open_change({
                 move |open, window, cx| {
@@ -1353,7 +1368,7 @@ impl WorkspaceScreen {
                     .collect();
                 v_flex()
                     .id("add-document-card")
-                    .w(px(360.))
+                    .w(px(400.))
                     .bg(palette.raised)
                     .rounded(px(crate::theme::RADIUS_LG))
                     .shadow(palette.shadow_lg())
@@ -1432,13 +1447,12 @@ impl WorkspaceScreen {
                     })
                     .child(
                         h_flex()
-                            .h(px(44.))
-                            .px(px(12.))
-                            .gap(px(8.))
+                            .h(px(48.))
+                            .px(px(14.))
+                            .gap(px(10.))
                             .items_center()
                             .border_b_1()
                             .border_color(palette.line)
-                            .child(crate::ui::kbd("Esc"))
                             .child(div().flex_1().min_w_0().mt(px(-1.)).child(search.clone()))
                             .child(sized_icon(
                                 IconName::Search,
@@ -1449,8 +1463,9 @@ impl WorkspaceScreen {
                     .child(
                         v_flex()
                             .id("add-template-list")
-                            .max_h(px(280.))
-                            .p(px(4.))
+                            .max_h(px(320.))
+                            .p(px(6.))
+                            .gap(px(2.))
                             .children(available.iter().enumerate().map(
                                 |(row, (id, name, added))| {
                                     let (id, added) = (*id, *added);
@@ -1461,9 +1476,9 @@ impl WorkspaceScreen {
                                         .id(("add-template", id.get() as usize))
                                         .test_support()
                                         .flex_row_reverse()
-                                        .h(px(36.))
-                                        .px(px(8.))
-                                        .gap(px(8.))
+                                        .h(px(40.))
+                                        .px(px(10.))
+                                        .gap(px(10.))
                                         .items_center()
                                         .rounded(px(crate::theme::RADIUS))
                                         .when(highlighted, |this| this.bg(palette.hover))
@@ -1543,9 +1558,9 @@ impl WorkspaceScreen {
                     )
                     .child(
                         h_flex()
-                            .h(px(48.))
-                            .px(px(12.))
-                            .gap(px(8.))
+                            .h(px(52.))
+                            .px(px(14.))
+                            .gap(px(10.))
                             .items_center()
                             .rounded_b(px(crate::theme::RADIUS_LG))
                             .border_t_1()
@@ -1668,7 +1683,7 @@ impl WorkspaceScreen {
                     .icon(IconName::PanelRight)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         close(this, cx);
-                        this.panel_choice = Some(true);
+                        this.fields_open = true;
                         this.panel
                             .update(cx, |panel, cx| panel.set_tab(FieldsTab::Details, cx));
                     })),
@@ -1725,7 +1740,7 @@ impl Render for WorkspaceScreen {
             }
             _ => {}
         }
-        let panel_open = self.is_panel_open(window) && self.state == WorkspaceState::Ready;
+        let panel_open = self.is_panel_open() && self.state == WorkspaceState::Ready;
         let canvas = self.canvas(&palette, cx);
         h_flex()
             .id("workspace")
@@ -1748,11 +1763,7 @@ impl Render for WorkspaceScreen {
                 this.step_document(-1, window, cx)
             }))
             .on_action(cx.listener(|this, _: &ToggleFieldNames, _, cx| this.toggle_field_names(cx)))
-            .on_action(
-                cx.listener(|this, _: &ToggleFieldsPanel, window, cx| {
-                    this.toggle_panel(window, cx)
-                }),
-            )
+            .on_action(cx.listener(|this, _: &ToggleFieldsPanel, _, cx| this.toggle_panel(cx)))
             .on_action(cx.listener(|this, _: &MoveDocumentUp, window, cx| {
                 if let Some(active) = this.active() {
                     this.move_document(active, -1, window, cx);
@@ -1777,15 +1788,19 @@ impl Render for WorkspaceScreen {
                     .bg(palette.sunken)
                     .child(canvas),
             )
-            .when(panel_open, |this| {
-                this.child(crate::ui::pane_divider()).child(
-                    self.panel.clone().cached(
+            .child(crate::ui::pane_divider())
+            .child(if panel_open {
+                self.panel
+                    .clone()
+                    .cached(
                         StyleRefinement::default()
                             .w(px(crate::theme::DETAILS_RAIL_WIDTH))
                             .h_full()
                             .flex_none(),
-                    ),
-                )
+                    )
+                    .into_any_element()
+            } else {
+                self.documents_rail(&palette, window, cx)
             })
             .into_any_element()
     }
@@ -1794,55 +1809,20 @@ impl Render for WorkspaceScreen {
 impl crate::ui::titlebar::HeaderSource for WorkspaceScreen {
     fn header(
         &mut self,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut Context<Self>,
     ) -> crate::ui::titlebar::HeaderContent {
-        let palette = *Palette::get(cx);
-        let (number, status, offence) = match self.values.as_ref() {
-            Some(values) => {
-                let fir = &values.fir.fir;
-                (
-                    Some(fir.fir_no.clone()),
-                    Some(fir.status),
-                    Some(fir.offence.clone()),
-                )
-            }
-            None => match self.models.firs.read(cx).get(self.id) {
-                Some(row) => (
-                    Some(row.no.to_string()),
-                    Some(row.status),
-                    Some(row.offence.to_string()),
-                ),
-                None => (None, None, None),
-            },
+        let document = self
+            .active
+            .and_then(|id| self.documents.iter().find(|document| document.id == id))
+            .map(|document| document.title.clone());
+        let content = match document {
+            Some(title) => crate::ui::titlebar::HeaderContent::urdu(title),
+            None => crate::ui::titlebar::HeaderContent::new(match self.identity(cx).0 {
+                Some(number) => format!("FIR {number}"),
+                None => "FIR".to_owned(),
+            }),
         };
-        let title = h_flex()
-            .items_center()
-            .gap(px(10.))
-            .child(
-                div()
-                    .flex_none()
-                    .text_size(px(14.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(
-                        missal_text::label(match number {
-                            Some(number) => format!("FIR {number}"),
-                            None => "FIR".to_owned(),
-                        })
-                        .ltr(),
-                    ),
-            )
-            .children(status.map(crate::ui::status::status_pill));
-        let mut content = crate::ui::titlebar::HeaderContent::element(title);
-        if let Some(offence) = offence {
-            content = content.meta_element(
-                div()
-                    .min_w_0()
-                    .mt(px(-2.))
-                    .text_color(palette.ink_muted)
-                    .child(crate::ui::ur_inline(offence, UrRole::Title).truncate()),
-            );
-        }
         let state = if self.saving {
             SaveState::Saving
         } else if self.save_failed && self.is_dirty(cx) {
@@ -1850,7 +1830,7 @@ impl crate::ui::titlebar::HeaderSource for WorkspaceScreen {
         } else {
             SaveState::Saved
         };
-        let panel_open = self.is_panel_open(window);
+        let panel_open = self.is_panel_open();
         let more_open = self.menu == Some(Menu::More);
         let more_screen = cx.entity();
         let weak = cx.entity().downgrade();
@@ -1887,7 +1867,7 @@ impl crate::ui::titlebar::HeaderSource for WorkspaceScreen {
                 icon_button("header-fields-panel", IconName::PanelRight, "Fields panel")
                     .keys("Mod+.")
                     .toggled(panel_open)
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_panel(window, cx))),
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_panel(cx))),
             )
             .action(more)
     }
@@ -1907,21 +1887,5 @@ impl Autosaving for WorkspaceScreen {
 
     fn autosave_editor(&self) -> &Entity<Editor> {
         &self.editor
-    }
-}
-
-pub struct DocumentsSection {
-    workspace: WeakEntity<WorkspaceScreen>,
-    _observation: gpui_kit::Subscription,
-}
-
-impl Render for DocumentsSection {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *Palette::get(cx);
-        self.workspace
-            .update(cx, |workspace, cx| {
-                workspace.documents_rail(&palette, window, cx)
-            })
-            .unwrap_or_else(|_| div().into_any_element())
     }
 }

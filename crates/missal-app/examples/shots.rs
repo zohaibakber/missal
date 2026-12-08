@@ -1203,7 +1203,7 @@ fn run_scroll(dark: bool, out: &Path) {
 
 fn run_flows(dark: bool, out: &Path) {
     let (mut h, directory) = build(dark, out, 1280.0, 800.0, None);
-    let mut store = Store::open(&directory.path().join("missal.db")).expect("open");
+    let mut store = Store::open(directory.path().join("missal.db")).expect("open");
     let fresh = store
         .create_fir(&missal_core::Fir {
             fir_no: "120/2026".to_owned(),

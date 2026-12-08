@@ -883,12 +883,6 @@ impl Render for AppShell {
         let content = self.screen.header(window, cx);
         let sidebar_mode = SidebarMode::of(self.models.prefs.read(cx).read().sidebar_hidden);
         let header = Header::new(content, can_back, can_forward, sidebar_mode);
-        let documents = match &self.screen {
-            Screen::Workspace(view) => {
-                Some(view.update(cx, |workspace, cx| workspace.documents_view(cx)))
-            }
-            _ => None,
-        };
         v_flex()
             .id("app-shell")
             .key_context(SHELL)
@@ -947,7 +941,7 @@ impl Render for AppShell {
                     .min_h_0()
                     .w_full()
                     .when(sidebar_mode != SidebarMode::Hidden, |this| {
-                        this.child(crate::ui::sidebar::sidebar(self.route, documents.clone()))
+                        this.child(crate::ui::sidebar::sidebar(self.route))
                     })
                     .child(
                         v_flex()

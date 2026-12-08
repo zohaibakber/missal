@@ -25,8 +25,6 @@ use crate::ui::input::{Kind, field, field_input, search_field};
 use crate::ui::status::status_label;
 use crate::ui::{UrRole, button, count_badge, section_label, sized_icon, ur_label};
 
-pub const AUTO_HIDE_BELOW: f32 = 1180.0;
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FieldsTab {
     Fields,

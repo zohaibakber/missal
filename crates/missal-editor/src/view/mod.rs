@@ -148,7 +148,6 @@ pub struct Editor {
     engine: PageEngine,
     packet: Packet,
     read_only: bool,
-    mode_toggle: bool,
     zoom_override: Option<f32>,
     pub(crate) scroll: PagePoint,
     pub(crate) viewport: Option<Bounds<Pixels>>,
@@ -269,7 +268,6 @@ impl Editor {
             engine,
             packet,
             read_only: false,
-            mode_toggle: false,
             zoom_override,
             scroll: PagePoint::default(),
             viewport: None,
@@ -341,7 +339,6 @@ impl Editor {
 
     pub fn reset(&mut self, cx: &mut Context<Self>) {
         self.read_only = false;
-        self.mode_toggle = false;
         self.autoscroll_task = None;
         self.menu_selection = None;
         self.field_query.clear();
@@ -383,11 +380,6 @@ impl Editor {
 
     pub fn zoom(&self) -> f32 {
         self.placement.zoom
-    }
-
-    pub fn set_mode_toggle(&mut self, shown: bool, cx: &mut Context<Self>) {
-        self.mode_toggle = shown;
-        cx.notify();
     }
 
     pub fn request_mode(&mut self, mode: DisplayMode, cx: &mut Context<Self>) {
