@@ -22,13 +22,15 @@ use crate::prefs::{Column, Sort};
 use crate::shortcuts::*;
 use crate::state::firs::FirsEvent;
 
+use crate::state::ToastKind;
+use crate::state::rows::FirRow;
 use crate::state::{Load, Models, PrintTarget, Route, run_db_in, toast_error, toast_success};
 use crate::theme::{ICON_XS, PAGE_GUTTER, Palette, TABLE_ROW};
-use crate::ui::dialogs::{Choice, Tone, open_choice};
 use crate::ui::input::{Hint, Kind, field_input, search_field};
 use crate::ui::popup_menu::{Dismissed, MenuContent, MenuEntry, Placement, PopupList};
 use crate::ui::status::status_badge;
 use crate::ui::titlebar::{HeaderContent, HeaderSource};
+use crate::ui::toast::ToastSpec;
 use crate::ui::{
     BadgeVariant, ButtonKind, UrRole, badge, button, checkbox, checkbox_mixed, danger_outline,
     empty_state, icon_button, isolate_urdu, kbd_group, sized_icon, skeleton_bar, table, table_body,
@@ -40,6 +42,7 @@ const ACTIONS_WIDTH: f32 = 36.0;
 const TOOLBAR_HEIGHT: f32 = 52.0;
 const SEARCH_WIDTH: f32 = 300.0;
 const SKELETON_DELAY: Duration = Duration::from_millis(150);
+const UNDO_GRACE: Duration = Duration::from_millis(600);
 
 enum Width {
     Fixed(f32),
@@ -81,6 +84,7 @@ const STATUS_ITEMS: [FirStatus; 4] = [
 enum MenuKind {
     Columns,
     Status,
+    SetStatus,
     Row,
 }
 
@@ -469,69 +473,157 @@ impl FirListScreen {
         if ids.is_empty() {
             return;
         }
-        let title = if ids.len() == 1 {
-            let no = self
-                .models
-                .firs
-                .read(cx)
-                .get(ids[0])
-                .map_or_else(|| SharedString::from(""), |row| row.no.clone());
-            format!("Delete FIR {no}?")
-        } else {
-            format!("Delete {} FIRs?", ids.len())
+        let rows: Vec<FirRow> = {
+            let firs = self.models.firs.read(cx);
+            ids.iter().filter_map(|id| firs.get(*id).cloned()).collect()
         };
-        let description = if ids.len() == 1 {
-            "Every document written for this FIR is deleted too. This can’t be undone."
+        let count = rows.len();
+        let message = if count == 1 {
+            format!("Deleted FIR {}", rows[0].no)
         } else {
-            "Every document written for these FIRs is deleted too. This can’t be undone."
+            format!("Deleted {count} FIRs")
         };
-        let screen = cx.entity().downgrade();
-        let label = if ids.len() == 1 {
-            "Delete FIR".to_owned()
-        } else {
-            format!("Delete {} FIRs", ids.len())
+        self.models
+            .firs
+            .update(cx, |firs, cx| firs.remove(&ids, cx));
+        self.selected.clear();
+        self.focused = None;
+        let undone = Rc::new(Cell::new(false));
+        let firs = self.models.firs.clone();
+        let restore = {
+            let undone = undone.clone();
+            let firs = firs.clone();
+            move |_: &mut Window, cx: &mut App| {
+                if undone.replace(true) {
+                    return;
+                }
+                for row in rows.clone() {
+                    firs.update(cx, |firs, cx| firs.upsert(row, cx));
+                }
+            }
         };
-        open_choice(
+        crate::state::show_toast(
             window,
             cx,
-            title,
-            description,
-            vec![
-                Choice::new("cancel", "Cancel", Tone::Neutral, |_, _| {}),
-                Choice::new("confirm", label, Tone::Danger, move |window, cx| {
-                    screen
-                        .update(cx, |this, cx| this.delete(ids.clone(), window, cx))
-                        .ok();
-                }),
-            ],
+            ToastSpec::new(ToastKind::Success, message).action("Undo", restore),
         );
+        let store = crate::state::db(cx);
+        cx.spawn(async move |_, cx| {
+            cx.background_executor()
+                .timer(crate::ui::toast::TOAST_DURATION_WITH_ACTION + UNDO_GRACE)
+                .await;
+            if undone.replace(true) {
+                return;
+            }
+            let reply = store.run(move |store| store.remove_firs(&ids));
+            if reply.await.is_err() {
+                cx.update(|cx| firs.update(cx, |firs, cx| firs.reload(cx)));
+            }
+        })
+        .detach();
+        self.focus(window, cx);
     }
 
-    pub fn delete(&mut self, ids: Vec<FirId>, window: &mut Window, cx: &mut Context<Self>) {
-        let job_ids = ids.clone();
+    pub fn set_status(
+        &mut self,
+        ids: Vec<FirId>,
+        status: FirStatus,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if ids.is_empty() {
+            return;
+        }
         run_db_in(
             window,
             cx,
-            move |store| store.remove_firs(&job_ids),
+            move |store| {
+                let mut records = Vec::with_capacity(ids.len());
+                for id in ids {
+                    let mut record = store.fir(id)?;
+                    if record.fir.status != status {
+                        record.fir.status = status;
+                        record = store.update_fir(&record)?;
+                    }
+                    records.push(record);
+                }
+                Ok(records)
+            },
             move |this, result, window, cx| match result {
-                Ok(()) => {
-                    let count = ids.len();
-                    this.models
-                        .firs
-                        .update(cx, |firs, cx| firs.remove(&ids, cx));
-                    this.selected.clear();
-                    this.focused = None;
+                Ok(records) => {
+                    let count = records.len();
+                    this.models.firs.update(cx, |firs, cx| {
+                        for record in &records {
+                            firs.upsert(FirRow::from_record(record), cx);
+                        }
+                    });
                     let message = if count == 1 {
-                        "FIR deleted".to_owned()
+                        format!("Status set to {}", isolate_urdu(status.label()))
                     } else {
-                        format!("{count} FIRs deleted")
+                        format!("{count} FIRs set to {}", isolate_urdu(status.label()))
                     };
                     toast_success(window, cx, message);
-                    this.focus(window, cx);
                 }
                 Err(error) => toast_error(window, cx, error.message()),
             },
         );
+    }
+
+    pub fn open_set_status_menu(
+        &mut self,
+        ids: Vec<FirId>,
+        position: Point<Pixels>,
+        anchor: Anchor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let weak = cx.entity().downgrade();
+        let current: Option<FirStatus> = {
+            let firs = self.models.firs.read(cx);
+            let mut statuses = ids
+                .iter()
+                .filter_map(|id| firs.get(*id))
+                .map(|row| row.status);
+            let first = statuses.next();
+            first.filter(|first| statuses.all(|status| status == *first))
+        };
+        let palette = *Palette::get(cx);
+        let rows = MenuContent::new()
+            .label("Set status")
+            .items(STATUS_ITEMS.into_iter().map(|status| {
+                let weak = weak.clone();
+                let ids = ids.clone();
+                MenuEntry::urdu(
+                    SharedString::from(format!("set-status-{}", status.as_str())),
+                    status.label(),
+                    move |window, cx| {
+                        weak.update(cx, |this, cx| {
+                            this.set_status(ids.clone(), status, window, cx)
+                        })
+                        .ok();
+                    },
+                )
+                .check(current == Some(status))
+                .dot(palette.status(status))
+            }));
+        let menu = PopupList::open(
+            "set-status-menu",
+            rows,
+            Placement {
+                position,
+                anchor,
+                width: 220.,
+            },
+            window,
+            cx,
+        );
+        self.open_menu(MenuKind::SetStatus, menu, window, cx);
+    }
+
+    fn print_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(id) = self.selected.iter().next().copied() {
+            navigate(Route::Print(PrintTarget::Fir(id)), window, cx);
+        }
     }
 
     fn delete_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -571,7 +663,7 @@ impl FirListScreen {
         cx.stop_propagation();
     }
 
-    fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    fn escape(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.selected.is_empty() {
             self.clear_selection(cx);
             return true;
@@ -580,7 +672,6 @@ impl FirListScreen {
             self.set_search("", cx);
             return true;
         }
-        let _ = window;
         false
     }
 
@@ -707,6 +798,7 @@ impl FirListScreen {
         self.focused = Some(index);
         let weak = cx.entity().downgrade();
         let edit = weak.clone();
+        let status = weak.clone();
         let delete = weak;
         let rows = MenuContent::new()
             .item(
@@ -731,9 +823,26 @@ impl FirListScreen {
                 .icon(IconName::Printer)
                 .keys("Mod+P"),
             )
+            .item(
+                MenuEntry::new("row-status", "Set status…", move |window, cx| {
+                    let position = window.mouse_position();
+                    status
+                        .update(cx, |this, cx| {
+                            this.open_set_status_menu(
+                                vec![id],
+                                position,
+                                Anchor::TopLeft,
+                                window,
+                                cx,
+                            )
+                        })
+                        .ok();
+                })
+                .icon(IconName::CircleDot),
+            )
             .separator()
             .item(
-                MenuEntry::new("row-delete", "Delete…", move |window, cx| {
+                MenuEntry::new("row-delete", "Delete", move |window, cx| {
                     delete
                         .update(cx, |this, cx| this.request_delete(vec![id], window, cx))
                         .ok();
@@ -1468,8 +1577,8 @@ impl Render for FirListScreen {
             .on_action(
                 cx.listener(|this, _: &RowMenu, window, cx| this.open_focused_row_menu(window, cx)),
             )
-            .on_action(cx.listener(|this, _: &BlurFocus, window, cx| {
-                if !this.escape(window, cx) {
+            .on_action(cx.listener(|this, _: &BlurFocus, _, cx| {
+                if !this.escape(cx) {
                     cx.propagate();
                 }
             }))
@@ -1499,6 +1608,9 @@ impl HeaderSource for FirListScreen {
         let palette = *Palette::get(cx);
         let clear = cx.entity().downgrade();
         let delete = cx.entity().downgrade();
+        let status = cx.entity().downgrade();
+        let print = cx.entity().downgrade();
+        let ids: Vec<FirId> = self.selected.iter().copied().collect();
         content.action(
             h_flex()
                 .items_center()
@@ -1521,6 +1633,40 @@ impl HeaderSource for FirListScreen {
                             clear.update(cx, |this, cx| this.clear_selection(cx)).ok();
                         }),
                 )
+                .child(
+                    button("status-selected", "Set status")
+                        .outline()
+                        .sm()
+                        .icon(IconName::CircleDot)
+                        .on_click(move |_, window, cx| {
+                            let position = window.mouse_position();
+                            let ids = ids.clone();
+                            status
+                                .update(cx, |this, cx| {
+                                    this.open_set_status_menu(
+                                        ids,
+                                        point(position.x, position.y + px(18.)),
+                                        Anchor::TopRight,
+                                        window,
+                                        cx,
+                                    )
+                                })
+                                .ok();
+                        }),
+                )
+                .when(selected == 1, |this| {
+                    this.child(
+                        button("print-selected", "Print")
+                            .outline()
+                            .sm()
+                            .icon(IconName::Printer)
+                            .on_click(move |_, window, cx| {
+                                print
+                                    .update(cx, |this, cx| this.print_selected(window, cx))
+                                    .ok();
+                            }),
+                    )
+                })
                 .child(
                     danger_outline(
                         "delete-selected",

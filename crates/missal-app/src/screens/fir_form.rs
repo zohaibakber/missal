@@ -480,20 +480,12 @@ impl FirForm {
         &self.fir_no
     }
 
-    pub fn complainant_input(&self) -> &Entity<TextInput> {
-        &self.complainant
-    }
-
     pub fn date_inputs(&self) -> &[Entity<TextInput>; 3] {
         &self.dates
     }
 
     pub fn list_inputs(&self, kind: ListKind) -> &[Entity<TextInput>] {
         &self.lists[kind.index()]
-    }
-
-    pub fn zimni_date_inputs(&self) -> &[Entity<TextInput>] {
-        &self.zimni_dates
     }
 
     pub fn offence_input(&self) -> &Entity<TextInput> {

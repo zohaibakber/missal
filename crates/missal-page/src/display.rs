@@ -82,10 +82,6 @@ impl DisplayList {
     pub fn glyphs(&self, run: &GlyphRun) -> &[Glyph] {
         &self.glyphs[run.glyphs.start as usize..run.glyphs.end as usize]
     }
-
-    pub fn glyph_count(&self) -> usize {
-        self.glyphs.len()
-    }
 }
 
 struct Layers {

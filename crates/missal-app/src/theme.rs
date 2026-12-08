@@ -9,7 +9,7 @@ use missal_core::FirStatus;
 
 use crate::prefs::ThemeChoice;
 
-pub fn oklch(lightness: f32, chroma: f32, hue_degrees: f32, alpha: f32) -> Hsla {
+fn oklch(lightness: f32, chroma: f32, hue_degrees: f32, alpha: f32) -> Hsla {
     let hue = hue_degrees.to_radians();
     let a = chroma * hue.cos();
     let b = chroma * hue.sin();
@@ -300,31 +300,6 @@ impl Palette {
         ]
     }
 
-    pub fn input_focus_ring(&self) -> Vec<BoxShadow> {
-        self.focus_ring()
-    }
-
-    pub fn danger_ring(&self) -> Vec<BoxShadow> {
-        vec![
-            shadow(
-                self.danger.opacity(if self.dark { 0.5 } else { 1. }),
-                0.,
-                0.,
-                1.,
-            ),
-            shadow(
-                self.danger.opacity(if self.dark { 0.4 } else { 0.2 }),
-                0.,
-                0.,
-                4.,
-            ),
-        ]
-    }
-
-    pub fn danger_edge(&self) -> Vec<BoxShadow> {
-        vec![shadow(self.danger.opacity(0.5), 0., 0., 1.)]
-    }
-
     pub fn control_fill(&self) -> Hsla {
         self.surface.blend(self.line_input.opacity(0.5))
     }
@@ -361,7 +336,6 @@ pub fn inset(color: Hsla, y: f32, blur: f32) -> BoxShadow {
 pub const FONT_SIZE: f32 = 14.0;
 
 pub const HEADER_HEIGHT: f32 = 40.0;
-pub const TITLE_BAR_HEIGHT: f32 = HEADER_HEIGHT;
 pub const ICON_BUTTON: f32 = 28.0;
 pub const ICON_BUTTON_DENSE: f32 = 24.0;
 pub const BUTTON_XS: f32 = 24.0;
@@ -372,13 +346,10 @@ pub const INPUT_URDU: f32 = 36.0;
 pub const CHECKBOX: f32 = 16.0;
 pub const SEGMENTED_TRACK: f32 = 32.0;
 pub const TAB_HEIGHT: f32 = 40.0;
-pub const FILTER_ITEM: f32 = 32.0;
 pub const TABLE_HEAD: f32 = 40.0;
 pub const TABLE_ROW: f32 = 40.0;
 pub const TABLE_FOOT: f32 = 36.0;
 pub const ROW_HEIGHT: f32 = TABLE_ROW;
-pub const LIST_ITEM: f32 = 40.0;
-pub const LIST_ITEM_META: f32 = 44.0;
 pub const MENU_ITEM: f32 = 32.0;
 pub const KEYCAP: f32 = 20.0;
 
@@ -395,9 +366,6 @@ pub const RADIUS_2XL: f32 = 24.0;
 pub const RADIUS_PAPER: f32 = 2.0;
 pub const SHELL_INSET: f32 = 8.0;
 
-pub const SPACE: [f32; 10] = [2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 20.0, 24.0, 32.0, 40.0];
-pub const GAP_IN_GROUP: f32 = 4.0;
-pub const GAP_BETWEEN_GROUPS: f32 = 12.0;
 pub const PANEL_PADDING: f32 = 16.0;
 pub const PAGE_GUTTER: f32 = 24.0;
 
@@ -409,7 +377,6 @@ pub const PALETTE_TOP: f32 = 88.0;
 pub const DIALOG_WIDTH: f32 = 512.0;
 pub const CHEATSHEET_WIDTH: f32 = 880.0;
 pub const TOAST_MAX_WIDTH: f32 = 360.0;
-pub const CAPTION_RESERVE: f32 = 138.0;
 
 pub const RAIL_WIDTH: f32 = 296.0;
 pub const DETAILS_RAIL_WIDTH: f32 = 320.0;

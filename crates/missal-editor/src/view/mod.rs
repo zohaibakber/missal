@@ -34,7 +34,7 @@ use crate::model::{Change, EditorCore, Fragment, Selection, clip};
 pub use element::PagesElement;
 pub use find::FIND_CONTEXT;
 pub use keys::KEY_CONTEXT;
-pub use theme::EditorTheme;
+pub use theme::{EditorTheme, PageColors};
 
 pub const PAGE_GAP: f32 = 24.0;
 pub const CANVAS_PAD: f32 = 24.0;
@@ -385,30 +385,9 @@ impl Editor {
         self.placement.zoom
     }
 
-    pub fn scroll_offset(&self) -> (f32, f32) {
-        (self.scroll.x, self.scroll.y)
-    }
-
-    pub fn viewport_bounds(&self) -> Option<Bounds<Pixels>> {
-        self.viewport
-    }
-
-    pub fn is_read_only(&self) -> bool {
-        self.read_only
-    }
-
-    pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
-        self.read_only = read_only;
-        cx.notify();
-    }
-
     pub fn set_mode_toggle(&mut self, shown: bool, cx: &mut Context<Self>) {
         self.mode_toggle = shown;
         cx.notify();
-    }
-
-    pub fn has_mode_toggle(&self) -> bool {
-        self.mode_toggle
     }
 
     pub fn request_mode(&mut self, mode: DisplayMode, cx: &mut Context<Self>) {
@@ -729,10 +708,6 @@ impl Editor {
             ),
             gpui_kit::size(px(rect.width.max(1.0)), px(rect.height)),
         ))
-    }
-
-    pub fn page_to_screen(&self, page: usize, rect: Rect) -> Option<Bounds<Pixels>> {
-        self.canvas_to_screen(self.page_rect_to_canvas(page, rect)?)
     }
 
     pub fn hit(&self, point: Point<Pixels>) -> Option<Position> {
@@ -1293,10 +1268,6 @@ impl Editor {
         cx.notify();
     }
 
-    pub fn field_menu_is_open(&self) -> bool {
-        self.field_menu_open
-    }
-
     pub fn field_choices(&self) -> Vec<(&'static str, Vec<(String, FieldReference)>)> {
         let query = self.field_query.trim().to_lowercase();
         let matches = |label: &str| query.is_empty() || label.to_lowercase().contains(&query);
@@ -1528,8 +1499,7 @@ impl EntityInputHandler for Editor {
             return;
         }
         if text == "\n" || text == "\r" || text == "\r\n" {
-            if let Some(marked) = self.core.marked().cloned() {
-                let _ = marked;
+            if self.core.marked().is_some() {
                 let change = self.core.commit("");
                 self.apply(change, window, cx);
             }

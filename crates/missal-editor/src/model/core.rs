@@ -171,10 +171,6 @@ impl EditorCore {
         self.history.undo_len()
     }
 
-    pub fn pending_format(&self) -> Option<TextFormat> {
-        self.pending
-    }
-
     pub fn snapshot(&self) -> (Document, u64) {
         self.snapshot_state.set(self.state);
         (self.doc.clone(), self.state)
@@ -1102,8 +1098,7 @@ impl EditorCore {
 
     pub fn field_count(&self) -> usize {
         let mut count = 0;
-        let mut doc = self.doc.clone();
-        doc.for_each_field_mut(&mut |_| count += 1);
+        self.doc.for_each_field(&mut |_| count += 1);
         count
     }
 

@@ -75,10 +75,7 @@ export const AdminsOnlyLive = Layer.effect(
       Effect.fn("AdminsOnly")(function* (httpEffect) {
         const viewer = yield* Viewer;
         if (viewer.role !== "admin") return yield* refused();
-        const row = yield* current(viewer.id).pipe(
-          Effect.tapError((cause) => Effect.logError("check the administrator failed", cause)),
-          Effect.orElseSucceed(() => Option.none()),
-        );
+        const row = yield* current(viewer.id).pipe(Effect.orDie);
         const stillAdmin = Option.exists(
           row,
           (user) => user.role === "admin" && user.disabled === 0,

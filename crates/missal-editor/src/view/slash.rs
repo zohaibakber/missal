@@ -331,14 +331,6 @@ impl Editor {
         self.slash.menu.is_some()
     }
 
-    pub fn slash_titles(&self) -> Vec<String> {
-        self.slash
-            .menu
-            .iter()
-            .flat_map(|menu| menu.items.iter().map(|item| item.title.to_string()))
-            .collect()
-    }
-
     pub fn slash_active(&self) -> Option<usize> {
         self.slash.menu.as_ref().and_then(|menu| menu.nav.active())
     }

@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 
 use missal_core::{
-    Entity, Fir, FirId, FirRecord, FirStatus, FirSummary, FirValueContext, FirValues,
-    PlaceholderId, PlaceholderValue, RepositoryError, Zimni,
+    Entity, Fir, FirId, FirRecord, FirStatus, FirSummary, FirValues, PlaceholderId,
+    PlaceholderValue, RepositoryError, Zimni,
 };
 use rusqlite::{Connection, Row, ToSql, params};
 
 use crate::documents::summaries_for;
-use crate::placeholders::{self, shared_values};
+use crate::placeholders::shared_values;
 use crate::{FirWorkspace, Result, Store, failed, id, invalid, is_constraint};
 
 const LIST_SEPARATOR: char = '\u{1F}';
@@ -378,18 +378,6 @@ impl Store {
             .unchecked_transaction()
             .map_err(failed("fir.values"))?;
         fir_values(&transaction, fir_id, "fir.values")
-    }
-
-    pub fn fir_value_context(&self, fir_id: FirId) -> Result<FirValueContext> {
-        let operation = "fir.valueContext";
-        let transaction = self
-            .connection
-            .unchecked_transaction()
-            .map_err(failed(operation))?;
-        Ok(FirValueContext {
-            values: fir_values(&transaction, fir_id, operation)?,
-            catalog: placeholders::list(&transaction, operation)?,
-        })
     }
 
     pub fn fir_workspace(&self, fir_id: FirId) -> Result<FirWorkspace> {

@@ -17,9 +17,8 @@ use missal_core::{
 };
 use missal_text::{Align, LineHeight, TextInput, TextInputEvent, label};
 
-use crate::app::{navigate, navigate_back};
 use crate::state::rows::fold_for_search;
-use crate::state::{Models, Route, run_db_in, toast_error};
+use crate::state::{Models, run_db_in, toast_error};
 use crate::theme::{DETAILS_RAIL_WIDTH, Palette, TAB_HEIGHT};
 use crate::ui::autocomplete::{Autocomplete, suggest_field};
 use crate::ui::input::{Kind, field, field_input, search_field};
@@ -111,51 +110,10 @@ pub fn field_items(
     items
 }
 
-pub fn empty_references(
-    references: &[FieldReference],
-    catalog: &missal_core::FieldCatalog,
-    values: &FirValues,
-) -> Vec<FieldReference> {
-    field_items(references, catalog, values)
-        .into_iter()
-        .filter(FieldItem::is_empty)
-        .map(|item| item.reference)
-        .collect()
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PendingFields(pub FirId);
 
 impl gpui_kit::Global for PendingFields {}
-
-pub fn open_fields_panel(fir: FirId, window: &mut Window, cx: &mut App) {
-    cx.set_global(PendingFields(fir));
-    let models = Models::get(cx);
-    let (back, current) = {
-        let nav = models.nav.read(cx);
-        let (history, index) = nav.history();
-        (
-            index
-                .checked_sub(1)
-                .and_then(|previous| history.get(previous))
-                .copied(),
-            nav.current(),
-        )
-    };
-    if current == Route::Fir(fir) {
-        if let Some(shell) = crate::app::ShellHandle::get(cx)
-            && let Some(workspace) = shell.read(cx).workspace()
-        {
-            workspace.update(cx, |workspace, cx| {
-                workspace.take_pending_fields(window, cx)
-            });
-        }
-    } else if back == Some(Route::Fir(fir)) {
-        navigate_back(window, cx);
-    } else {
-        navigate(Route::Fir(fir), window, cx);
-    }
-}
 
 pub fn take_pending_fields(fir: FirId, cx: &mut App) -> bool {
     if cx.try_global::<PendingFields>() == Some(&PendingFields(fir)) {
@@ -330,7 +288,7 @@ impl FieldsPanel {
         if let Some(input) = self.inputs.get(reference) {
             return input.clone();
         }
-        let input = field_input(window, cx, Kind::UrduAuto, "", text);
+        let input = field_input(window, cx, Kind::UrduAuto, "Empty", text);
         let key = reference.clone();
         let subscription = cx.subscribe_in(
             &input,
@@ -624,7 +582,7 @@ impl FieldsPanel {
                             .text_size(px(12.))
                             .line_height(px(16.))
                             .text_color(palette.ink_faint)
-                            .child("Shared by every FIR. Press Enter to save.")
+                            .child("Shared by every FIR. Changes save on their own.")
                             .into_any_element(),
                     );
                 }

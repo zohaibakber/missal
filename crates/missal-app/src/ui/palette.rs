@@ -226,14 +226,6 @@ impl CommandPalette {
         self.input.read(cx).text().to_owned()
     }
 
-    pub fn result_titles(&self) -> Vec<String> {
-        self.results.iter().map(Entry::title).collect()
-    }
-
-    pub fn result_groups(&self) -> Vec<Group> {
-        self.results.iter().map(|entry| entry.group).collect()
-    }
-
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let query = self.input.read(cx).text().to_owned();
         let words = search_words(&query);

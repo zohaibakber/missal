@@ -19,15 +19,6 @@ fn template_name(name: &str) -> Result<String> {
     Ok(name.to_owned())
 }
 
-fn like_needle(query: &str) -> Option<String> {
-    let needle: String = query
-        .trim()
-        .chars()
-        .filter(|c| !matches!(c, '%' | '_'))
-        .collect();
-    (!needle.is_empty()).then(|| format!("%{needle}%"))
-}
-
 type RawSummary = (i64, String, i64, String, i64, Timestamp, Timestamp);
 
 fn raw_summary(row: &Row<'_>) -> rusqlite::Result<RawSummary> {
@@ -194,20 +185,6 @@ impl Store {
             &format!("SELECT {SUMMARY_COLUMNS} FROM templates ORDER BY updated_at DESC, id DESC"),
             [],
             "template.list",
-        )
-    }
-
-    pub fn search_templates(&self, query: &str) -> Result<Vec<TemplateSummary>> {
-        let Some(needle) = like_needle(query) else {
-            return self.templates();
-        };
-        summaries(
-            &self.connection,
-            &format!(
-                "SELECT {SUMMARY_COLUMNS} FROM templates t WHERE t.name LIKE ?1 OR EXISTS (SELECT 1 FROM template_bodies b WHERE b.template_id = t.id AND b.plain_text LIKE ?1) ORDER BY updated_at DESC, id DESC"
-            ),
-            [needle],
-            "template.search",
         )
     }
 

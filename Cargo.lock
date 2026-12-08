@@ -4495,7 +4495,6 @@ name = "missal-docx"
 version = "0.10.0"
 dependencies = [
  "dotenvy",
- "flate2",
  "missal-auth",
  "missal-core",
  "missal-library",
@@ -4511,7 +4510,6 @@ version = "0.10.0"
 dependencies = [
  "gpui-kit",
  "gpui-pre-wgpu",
- "image",
  "missal-core",
  "missal-docx",
  "missal-page",

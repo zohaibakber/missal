@@ -243,7 +243,7 @@ pub struct Converter<'p, 'b> {
 }
 
 impl<'p, 'b> Converter<'p, 'b> {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     pub fn new(
         package: &'p mut Package<'b>,
         styles: Styles,

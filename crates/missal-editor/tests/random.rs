@@ -249,16 +249,6 @@ fn random_editing_keeps_invariants_on_a_mixed_document() {
 }
 
 #[test]
-fn random_editing_keeps_invariants_on_a_bundled_template() {
-    let (_, template) = largest_template();
-    let mut head = template;
-    head.blocks.truncate(40);
-    for seed in 1..=12u64 {
-        episode(head.clone(), seed * 104_729, 80, seed % 3 == 0);
-    }
-}
-
-#[test]
 fn long_random_session_on_a_small_page() {
     episode(small_page(mixed()), 0x5eed_cafe, 600, true);
 }

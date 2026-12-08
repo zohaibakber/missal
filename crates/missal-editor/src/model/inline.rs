@@ -3,6 +3,8 @@ use std::ops::Range;
 use missal_core::document::{Field, Inline, Link, Style, Text, TextFormat};
 use missal_page::OBJECT_LEN;
 
+use super::boundary::floor_boundary;
+
 pub fn inline_len(inline: &Inline) -> usize {
     match inline {
         Inline::Text(text) => text.text.len(),
@@ -18,14 +20,6 @@ pub fn len(inlines: &[Inline]) -> usize {
 
 pub fn text_of(inlines: &[Inline]) -> String {
     missal_page::logical_text(inlines)
-}
-
-fn floor_boundary(text: &str, index: usize) -> usize {
-    let mut index = index.min(text.len());
-    while !text.is_char_boundary(index) {
-        index -= 1;
-    }
-    index
 }
 
 fn tail_text(text: &Text, rest: String) -> Text {
@@ -305,8 +299,6 @@ pub fn map_range(inlines: &mut Vec<Inline>, range: Range<usize>, f: &mut dyn FnM
     inlines.extend(tail);
     normalize(inlines);
 }
-
-pub const FLAGS: [TextFormat; 3] = [TextFormat::BOLD, TextFormat::ITALIC, TextFormat::UNDERLINE];
 
 fn style_has(style: Option<&Style>, flag: TextFormat) -> bool {
     let Some(style) = style else { return false };

@@ -38,13 +38,6 @@ impl BlockCommand {
             columns: columns.clamp(1, MAX_TABLE_SIDE),
         }
     }
-
-    pub fn inserts_block(&self) -> bool {
-        matches!(
-            self,
-            BlockCommand::Table { .. } | BlockCommand::Divider | BlockCommand::PageBreak
-        )
-    }
 }
 
 pub fn text_kind(doc: &Document, path: &BlockPath) -> Option<TextKind> {

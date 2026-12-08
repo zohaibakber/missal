@@ -108,11 +108,6 @@ impl Store {
         Ok(store)
     }
 
-    pub fn in_memory() -> Result<Store> {
-        let connection = Connection::open_in_memory().map_err(|_| open_error(STORAGE_FAILED))?;
-        Store::from_connection(connection)
-    }
-
     fn from_connection(mut connection: Connection) -> Result<Store> {
         schema::configure(&connection)?;
         schema::prepare(&mut connection)?;

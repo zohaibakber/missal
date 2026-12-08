@@ -3,8 +3,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels,
-    RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    AnyElement, AnyView, App, ElementId, FontWeight, InteractiveElement, IntoElement,
+    ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use crate::app::{navigate, show_shortcuts};
@@ -25,10 +25,11 @@ const RECENT_LIMIT: usize = 6;
 #[derive(IntoElement)]
 pub struct Sidebar {
     route: Route,
+    documents: Option<AnyView>,
 }
 
-pub fn sidebar(route: Route) -> Sidebar {
-    Sidebar { route }
+pub fn sidebar(route: Route, documents: Option<AnyView>) -> Sidebar {
+    Sidebar { route, documents }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -43,13 +44,6 @@ impl SidebarMode {
             SidebarMode::Hidden
         } else {
             SidebarMode::Full
-        }
-    }
-
-    pub fn width(self) -> Pixels {
-        match self {
-            SidebarMode::Hidden => px(0.),
-            SidebarMode::Full => px(SIDEBAR_WIDTH + 1.),
         }
     }
 }
@@ -134,7 +128,7 @@ fn nav_item(
     .into_any_element()
 }
 
-fn group_label(text: &'static str, palette: &Palette) -> AnyElement {
+pub fn group_label(text: &'static str, palette: &Palette) -> AnyElement {
     h_flex()
         .flex_none()
         .h(px(SIDEBAR_ITEM))
@@ -277,12 +271,24 @@ impl RenderOnce for Sidebar {
                         &palette,
                     ))
             })
-            .when(has_recent, |this| {
-                this.child(div().h(px(8.)))
-                    .child(group_label("Recent", &palette))
-                    .children(recent)
-            })
-            .child(div().flex_1().min_h(px(16.)))
+            .child(
+                v_flex()
+                    .id("sidebar-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .gap(px(2.))
+                    .overflow_y_scroll()
+                    .children(
+                        self.documents
+                            .map(|documents| v_flex().flex_none().pt(px(8.)).child(documents)),
+                    )
+                    .when(has_recent, |this| {
+                        this.child(div().flex_none().h(px(8.)))
+                            .child(group_label("Recent", &palette))
+                            .children(recent)
+                    })
+                    .child(div().flex_none().h(px(16.))),
+            )
             .child(
                 h_flex()
                     .flex_none()

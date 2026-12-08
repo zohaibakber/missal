@@ -147,24 +147,6 @@ pub fn head(core: &EditorCore) -> (Vec<u32>, usize) {
     (head.path.steps().to_vec(), head.offset)
 }
 
-pub fn bundle() -> Vec<(String, Document)> {
-    static TEMPLATES: std::sync::OnceLock<Vec<(String, Document)>> = std::sync::OnceLock::new();
-    TEMPLATES
-        .get_or_init(|| {
-            missal_docx::import_folder(&missal_docx::repository_templates())
-                .unwrap()
-                .documents()
-        })
-        .clone()
-}
-
-pub fn largest_template() -> (String, Document) {
-    bundle()
-        .into_iter()
-        .max_by_key(|(_, d)| d.encode().len())
-        .unwrap()
-}
-
 pub struct Rng(pub u64);
 
 impl Rng {

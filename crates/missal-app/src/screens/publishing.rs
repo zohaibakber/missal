@@ -109,9 +109,9 @@ fn state_label(state: &PublishState) -> &'static str {
 fn state_intent(state: &PublishState) -> Intent {
     match state {
         PublishState::Current => Intent::Success,
-        PublishState::Changed | PublishState::NotPublished => Intent::Info,
+        PublishState::Changed => Intent::Info,
         PublishState::NameInLibrary | PublishState::Behind { .. } => Intent::Warning,
-        PublishState::NotInstalled => Intent::Neutral,
+        PublishState::NotPublished | PublishState::NotInstalled => Intent::Neutral,
     }
 }
 
@@ -692,7 +692,7 @@ impl PublishingScreen {
             .into_any_element()
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     fn version_row(
         &self,
         selection: Option<Selection>,

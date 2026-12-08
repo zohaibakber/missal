@@ -811,7 +811,7 @@ impl PeopleScreen {
             .into_any_element()
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     fn row(
         &self,
         index: usize,
