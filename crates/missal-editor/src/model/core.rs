@@ -1098,8 +1098,7 @@ impl EditorCore {
 
     pub fn field_count(&self) -> usize {
         let mut count = 0;
-        let mut doc = self.doc.clone();
-        doc.for_each_field_mut(&mut |_| count += 1);
+        self.doc.for_each_field(&mut |_| count += 1);
         count
     }
 

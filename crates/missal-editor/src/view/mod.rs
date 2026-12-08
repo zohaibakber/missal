@@ -1499,8 +1499,7 @@ impl EntityInputHandler for Editor {
             return;
         }
         if text == "\n" || text == "\r" || text == "\r\n" {
-            if let Some(marked) = self.core.marked().cloned() {
-                let _ = marked;
+            if self.core.marked().is_some() {
                 let change = self.core.commit("");
                 self.apply(change, window, cx);
             }

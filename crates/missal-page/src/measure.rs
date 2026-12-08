@@ -355,7 +355,7 @@ pub(crate) fn measure_block(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn push_text(
     out: &mut Vec<FlowItem>,
     ctx: &mut Ctx<'_>,

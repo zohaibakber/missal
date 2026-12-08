@@ -446,7 +446,6 @@ pub fn toggle(
         }
     }
     let after_paths = text_paths_in(&produced, &[]);
-    let count = produced.len();
     container_blocks.splice(first..first, produced);
     let absolute = |index: usize, fallback_offset: usize| -> Option<Position> {
         let local = after_paths.get(index).or(after_paths.last())?;
@@ -456,7 +455,6 @@ pub fn toggle(
         steps.extend(rest);
         Some(pos(BlockPath(steps), fallback_offset))
     };
-    let _ = count;
     let a = absolute(s_index, s.offset)?;
     let b = absolute(e_index, e.offset)?;
     Some((a, b))

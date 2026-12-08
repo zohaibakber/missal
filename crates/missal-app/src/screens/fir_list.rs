@@ -663,7 +663,7 @@ impl FirListScreen {
         cx.stop_propagation();
     }
 
-    fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    fn escape(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.selected.is_empty() {
             self.clear_selection(cx);
             return true;
@@ -672,7 +672,6 @@ impl FirListScreen {
             self.set_search("", cx);
             return true;
         }
-        let _ = window;
         false
     }
 
@@ -1591,8 +1590,8 @@ impl Render for FirListScreen {
             .on_action(
                 cx.listener(|this, _: &RowMenu, window, cx| this.open_focused_row_menu(window, cx)),
             )
-            .on_action(cx.listener(|this, _: &BlurFocus, window, cx| {
-                if !this.escape(window, cx) {
+            .on_action(cx.listener(|this, _: &BlurFocus, _, cx| {
+                if !this.escape(cx) {
                     cx.propagate();
                 }
             }))

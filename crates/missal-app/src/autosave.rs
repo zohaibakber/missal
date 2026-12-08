@@ -68,7 +68,7 @@ impl Autosave {
             && self.stored
         {
             self.stored = false;
-            db(cx).run(move |store| store.discard_draft(key));
+            drop(db(cx).run(move |store| store.discard_draft(key)));
         }
     }
 
@@ -86,11 +86,11 @@ impl Autosave {
         match document {
             Some(document) => {
                 self.stored = true;
-                db(cx).run(move |store| store.put_draft(key, revision, &document));
+                drop(db(cx).run(move |store| store.put_draft(key, revision, &document)));
             }
             None if self.stored => {
                 self.stored = false;
-                db(cx).run(move |store| store.discard_draft(key));
+                drop(db(cx).run(move |store| store.discard_draft(key)));
             }
             None => {}
         }

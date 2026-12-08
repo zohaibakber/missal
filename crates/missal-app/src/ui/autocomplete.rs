@@ -366,8 +366,7 @@ pub fn suggest_field(
     let entity = autocomplete.clone();
     let act = move |f: fn(&mut Autocomplete, &mut Context<Autocomplete>) -> bool| {
         let entity = entity.clone();
-        move |window: &mut Window, cx: &mut App| {
-            let _ = window;
+        move |_: &mut Window, cx: &mut App| {
             if !entity.update(cx, f) {
                 cx.propagate();
             }
