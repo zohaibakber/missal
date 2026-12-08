@@ -593,7 +593,7 @@ impl PageEngine {
         self.last = stats;
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     fn replace_blocks(
         &mut self,
         doc: &mut DocLayout,
@@ -638,7 +638,7 @@ impl PageEngine {
         );
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     fn repaginate(
         &mut self,
         doc: &mut DocLayout,

@@ -2,6 +2,8 @@
 
 Rust 1.100.0 (`rust-toolchain.toml`), edition 2024, `unsafe` forbidden. No code comments. Tests only where behaviour cannot be checked by running the app.
 
+Engineering skills live in `.claude/skills/` (see its README): read `rust` before changing Rust code and `effect` before changing `cloud/`.
+
 Crates:
 
 - `missal-core`: domain types, fields, dates, repository traits, Urdu text folding and suggestion ranking.

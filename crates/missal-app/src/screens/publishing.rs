@@ -692,7 +692,7 @@ impl PublishingScreen {
             .into_any_element()
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     fn version_row(
         &self,
         selection: Option<Selection>,

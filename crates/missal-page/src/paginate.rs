@@ -417,7 +417,7 @@ fn valign_offset(table: &TableBox, cell: usize, box_height: f32) -> f32 {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn place_cell_content(
     prefix: &[u32],
     table: &TableBox,
@@ -637,7 +637,7 @@ fn push_cell_boxes(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn place_full_row(
     path: &BlockPath,
     table: &TableBox,

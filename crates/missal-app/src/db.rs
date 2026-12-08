@@ -1,76 +1,15 @@
 use std::future::Future;
 use std::path::PathBuf;
-use std::pin::Pin;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Waker};
 
+use futures::FutureExt;
+use futures::channel::oneshot;
 use gpui_kit::Global;
 use missal_core::RepositoryError;
 use missal_store::Store;
 
 pub type StoreResult<T> = Result<T, RepositoryError>;
-
-struct Slot<T> {
-    value: Option<T>,
-    waker: Option<Waker>,
-    closed: bool,
-}
-
-struct Completer<T>(Arc<Mutex<Slot<T>>>);
-
-pub struct Reply<T>(Arc<Mutex<Slot<T>>>);
-
-fn reply<T>() -> (Completer<T>, Reply<T>) {
-    let slot = Arc::new(Mutex::new(Slot {
-        value: None,
-        waker: None,
-        closed: false,
-    }));
-    (Completer(slot.clone()), Reply(slot))
-}
-
-impl<T> Completer<T> {
-    fn complete(self, value: T) {
-        let waker = {
-            let mut slot = self.0.lock().unwrap_or_else(|error| error.into_inner());
-            slot.value = Some(value);
-            slot.waker.take()
-        };
-        if let Some(waker) = waker {
-            waker.wake();
-        }
-    }
-}
-
-impl<T> Drop for Completer<T> {
-    fn drop(&mut self) {
-        let waker = {
-            let mut slot = self.0.lock().unwrap_or_else(|error| error.into_inner());
-            slot.closed = true;
-            slot.waker.take()
-        };
-        if let Some(waker) = waker {
-            waker.wake();
-        }
-    }
-}
-
-impl<T> Future for Reply<StoreResult<T>> {
-    type Output = StoreResult<T>;
-
-    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut slot = self.0.lock().unwrap_or_else(|error| error.into_inner());
-        if let Some(value) = slot.value.take() {
-            return Poll::Ready(value);
-        }
-        if slot.closed {
-            return Poll::Ready(Err(unavailable()));
-        }
-        slot.waker = Some(context.waker().clone());
-        Poll::Pending
-    }
-}
 
 fn unavailable() -> RepositoryError {
     RepositoryError::storage("database", "The database is not available")
@@ -110,29 +49,27 @@ impl Db {
         Db(Arc::new(Mode::Inline(Mutex::new(Ok(store)))))
     }
 
-    pub fn run<T, F>(&self, operation: F) -> Reply<StoreResult<T>>
+    pub fn run<T, F>(&self, operation: F) -> impl Future<Output = StoreResult<T>> + use<T, F>
     where
         T: Send + 'static,
         F: FnOnce(&mut Store) -> StoreResult<T> + Send + 'static,
     {
-        let (completer, reply) = reply();
-        let finish = move |opened: &mut Opened, completer: Completer<StoreResult<T>>| {
+        let (completer, reply) = oneshot::channel();
+        let finish = move |opened: &mut Opened| {
             let result = match opened {
                 Ok(store) => operation(store),
                 Err(error) => Err(error.clone()),
             };
-            completer.complete(result);
+            completer.send(result).ok();
         };
         match &*self.0 {
             Mode::Inline(store) => {
-                let mut store = store.lock().unwrap_or_else(|error| error.into_inner());
-                finish(&mut store, completer);
+                finish(&mut store.lock().unwrap_or_else(|error| error.into_inner()));
             }
             Mode::Thread(sender) => {
-                let job: Job = Box::new(move |opened| finish(opened, completer));
-                sender.send(job).ok();
+                sender.send(Box::new(finish)).ok();
             }
         }
-        reply
+        reply.map(|outcome| outcome.unwrap_or_else(|_| Err(unavailable())))
     }
 }
