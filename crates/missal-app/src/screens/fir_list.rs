@@ -772,20 +772,18 @@ impl FirListScreen {
         self.open_row_menu(index, position, window, cx);
     }
 
-    fn toolbar(&mut self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let palette = *palette;
+    fn toolbar(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let filter = self.status_filter();
         let columns_bounds = self.columns_bounds.clone();
         let menu_open = self.menu_kind == Some(MenuKind::Columns);
         let filter_bounds = self.filter_bounds.clone();
         let filter_open = self.menu_kind == Some(MenuKind::Status);
-        let action = palette.action;
         h_flex()
             .id("fir-toolbar")
             .flex_none()
             .h(px(TOOLBAR_HEIGHT))
             .px(px(PAGE_GUTTER))
-            .gap(px(12.))
+            .gap(px(8.))
             .items_center()
             .child(
                 div()
@@ -810,7 +808,6 @@ impl FirListScreen {
                     .child(
                         search_field("fir-search-field", &self.search, Kind::Search)
                             .width(px(SEARCH_WIDTH))
-                            .height(36.)
                             .hint(Hint::Slash),
                     ),
             )
@@ -828,31 +825,18 @@ impl FirListScreen {
                         .size_full(),
                     )
                     .child(
-                        icon_button(
+                        button(
                             "status-filter",
-                            IconName::ListFilter,
-                            if filter.is_some() {
-                                "Filtered by status"
-                            } else {
-                                "Filter by status"
-                            },
+                            format!("Status: {}", filter.map_or("All", |status| status.as_str())),
                         )
-                        .toggled(filter_open || filter.is_some())
+                        .outline()
+                        .sm()
+                        .icon(IconName::ListFilter)
+                        .when(filter_open, |this| this.show_hover())
                         .on_click(
                             cx.listener(|this, _, window, cx| this.open_status_menu(window, cx)),
                         ),
-                    )
-                    .when(filter.is_some(), |this| {
-                        this.child(
-                            div()
-                                .absolute()
-                                .top(px(5.))
-                                .right(px(5.))
-                                .size(px(6.))
-                                .rounded_full()
-                                .bg(action),
-                        )
-                    }),
+                    ),
             )
             .child(
                 div()
@@ -867,8 +851,11 @@ impl FirListScreen {
                         .size_full(),
                     )
                     .child(
-                        icon_button("columns", IconName::Columns3, "Columns")
-                            .toggled(menu_open)
+                        button("columns", "Columns")
+                            .outline()
+                            .sm()
+                            .icon(IconName::Columns3)
+                            .when(menu_open, |this| this.show_hover())
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.open_columns_menu(window, cx)
                             })),
@@ -1452,7 +1439,7 @@ impl Render for FirListScreen {
         self.ensure_derived(cx);
         let ready = self.models.firs.read(cx).load.is_ready();
         let has_rows = !self.models.firs.read(cx).rows().is_empty();
-        let toolbar = (has_rows || (!ready && self.skeleton)).then(|| self.toolbar(&palette, cx));
+        let toolbar = (has_rows || (!ready && self.skeleton)).then(|| self.toolbar(cx));
         let body = self.body(cx);
         v_flex()
             .id("fir-list")

@@ -88,6 +88,10 @@ pub struct Palette {
 
 impl Global for Palette {}
 
+pub fn gray(lightness: f32) -> Hsla {
+    oklch(lightness, 0., 0., 1.)
+}
+
 pub fn hex(value: u32) -> Hsla {
     rgb(value).into()
 }
@@ -98,100 +102,107 @@ pub fn hex_alpha(value: u32, alpha: f32) -> Hsla {
 
 impl Palette {
     pub fn light() -> Palette {
+        let foreground = gray(0.145);
+        let muted = gray(0.97);
+        let border = gray(0.922);
+        let destructive = oklch(0.577, 0.245, 27.325, 1.0);
         Palette {
             dark: false,
-            canvas: hex(0xfafafa),
-            surface: hex(0xffffff),
-            raised: hex(0xffffff),
-            sunken: hex(0xf5f5f5),
-            paper: hex(0xffffff),
-            ink: hex(0x18181b),
-            ink_muted: hex(0x71717a),
-            ink_faint: hex_alpha(0x71717a, 0.72),
-            line: hex_alpha(0x000000, 0.08),
-            line_strong: hex_alpha(0x000000, 0.16),
-            line_input: hex_alpha(0x000000, 0.1),
-            hairline: hex_alpha(0x000000, 0.08),
-            hover: hex_alpha(0x000000, 0.04),
-            pressed: hex_alpha(0x000000, 0.08),
-            hover_raised: hex_alpha(0x000000, 0.04),
-            pressed_raised: hex_alpha(0x000000, 0.08),
-            action: hex(0x18181b),
-            action_hover: hex(0x18181b).opacity(0.9),
-            action_pressed: hex(0x18181b).opacity(0.9),
-            on_action: hex(0xfafafa),
+            canvas: gray(0.985),
+            surface: gray(1.0),
+            raised: gray(1.0),
+            sunken: muted,
+            paper: gray(1.0),
+            ink: foreground,
+            ink_muted: gray(0.556),
+            ink_faint: gray(0.556).opacity(0.72),
+            line: border,
+            line_strong: gray(0.87),
+            line_input: border,
+            hairline: foreground.opacity(0.05),
+            hover: muted,
+            pressed: gray(0.94),
+            hover_raised: muted,
+            pressed_raised: gray(0.94),
+            action: gray(0.205),
+            action_hover: gray(0.205).opacity(0.8),
+            action_pressed: gray(0.205).opacity(0.8),
+            on_action: gray(0.985),
             accent: hex(0x2b7fff),
             accent_wash: hex_alpha(0x2b7fff, 0.08),
             field_wash: hex(0xf1f5fd),
-            ring: hex(0xa1a1a1),
+            ring: gray(0.708),
             success: hex(0x00bc7d),
             success_text: hex(0x007a55),
-            success_wash: hex_alpha(0x00bc7d, 0.08),
-            danger: hex(0xfb2c36),
-            danger_text: hex(0xc10007),
-            on_danger: hex(0xffffff),
-            danger_wash: hex_alpha(0xfb2c36, 0.08),
+            success_wash: hex_alpha(0x00bc7d, 0.1),
+            danger: destructive,
+            danger_text: destructive,
+            on_danger: gray(0.985),
+            danger_wash: destructive.opacity(0.1),
             notice: hex(0xfe9a00),
             notice_text: hex(0xbb4d00),
-            notice_wash: hex_alpha(0xfe9a00, 0.08),
+            notice_wash: hex_alpha(0xfe9a00, 0.1),
             st_open: hex(0xfe9a00),
             st_investigating: hex(0x2b7fff),
             st_challan: hex(0x8e51ff),
-            st_closed: hex_alpha(0x686868, 0.64),
-            scrim: hex_alpha(0x000000, 0.32),
-            sidebar: hex(0xf3f3f3),
-            sidebar_ink: hex(0x5c5c5c),
-            sidebar_hover: hex_alpha(0x000000, 0.04),
-            sidebar_active: hex_alpha(0x000000, 0.06),
+            st_closed: gray(0.556).opacity(0.64),
+            scrim: hex_alpha(0x000000, 0.3),
+            sidebar: gray(0.985),
+            sidebar_ink: foreground,
+            sidebar_hover: muted,
+            sidebar_active: muted,
         }
     }
 
     pub fn dark() -> Palette {
+        let foreground = gray(0.985);
+        let muted = gray(0.269);
+        let destructive = oklch(0.704, 0.191, 22.216, 1.0);
         Palette {
             dark: true,
-            canvas: hex(0x0c0c0d),
-            surface: hex(0x161617),
-            raised: hex(0x1f1f21),
-            sunken: hex(0x0f0f10),
-            paper: hex(0x1d1d20),
-            ink: hex(0xf5f5f5),
-            ink_muted: hex(0x9f9fa3),
-            ink_faint: hex_alpha(0x9f9fa3, 0.64),
-            line: hex_alpha(0xffffff, 0.08),
-            line_strong: hex_alpha(0xffffff, 0.14),
-            line_input: hex_alpha(0xffffff, 0.1),
-            hairline: hex_alpha(0xffffff, 0.08),
-            hover: hex_alpha(0xffffff, 0.04),
-            pressed: hex_alpha(0xffffff, 0.08),
-            hover_raised: hex_alpha(0xffffff, 0.04),
-            pressed_raised: hex_alpha(0xffffff, 0.08),
-            action: hex(0xf5f5f5),
-            action_hover: hex(0xf5f5f5).opacity(0.9),
-            action_pressed: hex(0xf5f5f5).opacity(0.9),
-            on_action: hex(0x262626),
+            canvas: gray(0.205),
+            surface: gray(0.145),
+            raised: gray(0.205),
+            sunken: muted,
+            paper: gray(0.205),
+            ink: foreground,
+            ink_muted: gray(0.708),
+            ink_faint: gray(0.708).opacity(0.64),
+            line: foreground.opacity(0.1),
+            line_strong: foreground.opacity(0.2),
+            line_input: foreground.opacity(0.15),
+            hairline: foreground.opacity(0.1),
+            hover: muted,
+            pressed: gray(0.3),
+            hover_raised: muted,
+            pressed_raised: gray(0.3),
+            action: gray(0.922),
+            action_hover: gray(0.922).opacity(0.8),
+            action_pressed: gray(0.922).opacity(0.8),
+            on_action: gray(0.205),
             accent: hex(0x51a2ff),
             accent_wash: hex_alpha(0x2b7fff, 0.16),
             field_wash: hex(0x1b2230),
-            ring: hex(0x737373),
+            ring: gray(0.556),
             success: hex(0x00bc7d),
             success_text: hex(0x00d492),
-            success_wash: hex_alpha(0x00bc7d, 0.16),
-            danger: hex(0xfb414a),
-            danger_text: hex(0xff6467),
-            on_danger: hex(0xffffff),
-            danger_wash: hex_alpha(0xfb2c36, 0.16),
+            success_wash: hex_alpha(0x00bc7d, 0.2),
+            danger: destructive,
+            danger_text: destructive,
+            on_danger: gray(0.985),
+            danger_wash: destructive.opacity(0.2),
             notice: hex(0xfe9a00),
             notice_text: hex(0xffb900),
-            notice_wash: hex_alpha(0xfe9a00, 0.16),
+            notice_wash: hex_alpha(0xfe9a00, 0.2),
             st_open: hex(0xfe9a00),
             st_investigating: hex(0x2b7fff),
             st_challan: hex(0x8e51ff),
-            st_closed: hex_alpha(0x818181, 0.64),
-            scrim: hex_alpha(0x000000, 0.32),
-            sidebar: hex(0x111112),
-            sidebar_ink: hex(0xa3a3a3),
-            sidebar_hover: hex_alpha(0xffffff, 0.04),
-            sidebar_active: hex_alpha(0xffffff, 0.07),
+            st_closed: gray(0.708).opacity(0.64),
+            scrim: hex_alpha(0x000000, 0.3),
+            sidebar: gray(0.205),
+            sidebar_ink: foreground,
+            sidebar_hover: muted,
+            sidebar_active: muted,
         }
     }
 
@@ -209,19 +220,11 @@ impl Palette {
     }
 
     fn tint(&self) -> Hsla {
-        hex_alpha(0x000000, 0.05)
+        hex_alpha(0x000000, 0.1)
     }
 
     pub fn hairline_ring(&self) -> BoxShadow {
         shadow(self.hairline, 0., 0., 1.)
-    }
-
-    pub fn edge(&self) -> BoxShadow {
-        if self.dark {
-            shadow(hex_alpha(0xffffff, 0.06), -1., 0., 0.)
-        } else {
-            shadow(hex_alpha(0x000000, 0.04), 1., 0., 0.)
-        }
     }
 
     pub fn ring_only(&self) -> Vec<BoxShadow> {
@@ -229,7 +232,7 @@ impl Palette {
     }
 
     pub fn elevation_xs(&self) -> Vec<BoxShadow> {
-        vec![shadow(self.tint(), 1., 2., 0.)]
+        vec![shadow(hex_alpha(0x000000, 0.05), 1., 2., 0.)]
     }
 
     pub fn elevation_sm(&self) -> Vec<BoxShadow> {
@@ -261,7 +264,7 @@ impl Palette {
     }
 
     fn surface_with(&self, elevation: Vec<BoxShadow>) -> Vec<BoxShadow> {
-        let mut shadows = vec![self.hairline_ring(), self.edge()];
+        let mut shadows = vec![self.hairline_ring()];
         shadows.extend(elevation);
         shadows
     }
@@ -286,47 +289,31 @@ impl Palette {
         self.surface_with(self.elevation_xl())
     }
 
-    pub fn primary_shadow(&self) -> Vec<BoxShadow> {
-        vec![
-            inset(hex_alpha(0xffffff, 0.16), 1., 0.),
-            shadow(self.action.opacity(0.24), 1., 2., 0.),
-        ]
-    }
-
     pub fn paper_shadow(&self) -> Vec<BoxShadow> {
         self.shadow_sm()
     }
 
     pub fn focus_ring(&self) -> Vec<BoxShadow> {
         vec![
-            shadow(
-                self.ring.opacity(if self.dark { 0.56 } else { 0.48 }),
-                0.,
-                0.,
-                3.,
-            ),
-            shadow(self.ring.opacity(0.9), 0., 0., 1.),
+            shadow(self.ring, 0., 0., 1.),
+            shadow(self.ring.opacity(0.3), 0., 0., 4.),
         ]
-    }
-
-    pub fn input_shadow(&self) -> Vec<BoxShadow> {
-        let mut shadows = vec![shadow(self.line_input, 0., 0., 1.), self.edge()];
-        shadows.extend(self.elevation_xs());
-        shadows
     }
 
     pub fn input_focus_ring(&self) -> Vec<BoxShadow> {
-        vec![
-            shadow(self.ring, 0., 0., 1.),
-            shadow(self.ring.opacity(0.24), 0., 0., 4.),
-        ]
+        self.focus_ring()
     }
 
     pub fn danger_ring(&self) -> Vec<BoxShadow> {
         vec![
-            shadow(self.danger.opacity(0.64), 0., 0., 1.),
             shadow(
-                self.danger.opacity(if self.dark { 0.24 } else { 0.16 }),
+                self.danger.opacity(if self.dark { 0.5 } else { 1. }),
+                0.,
+                0.,
+                1.,
+            ),
+            shadow(
+                self.danger.opacity(if self.dark { 0.4 } else { 0.2 }),
                 0.,
                 0.,
                 4.,
@@ -335,23 +322,15 @@ impl Palette {
     }
 
     pub fn danger_edge(&self) -> Vec<BoxShadow> {
-        vec![shadow(self.danger.opacity(0.36), 0., 0., 1.)]
+        vec![shadow(self.danger.opacity(0.5), 0., 0., 1.)]
     }
 
     pub fn control_fill(&self) -> Hsla {
-        if self.dark {
-            self.surface.blend(self.line_input.opacity(0.32))
-        } else {
-            self.surface
-        }
+        self.surface.blend(self.line_input.opacity(0.5))
     }
 
     pub fn control_fill_hover(&self) -> Hsla {
-        if self.dark {
-            self.surface.blend(self.line_input.opacity(0.64))
-        } else {
-            self.surface.blend(self.hover.opacity(0.5))
-        }
+        self.surface.blend(self.line_input.opacity(0.7))
     }
 }
 
@@ -391,8 +370,7 @@ pub const BUTTON_MD: f32 = 32.0;
 pub const INPUT_LATIN: f32 = 32.0;
 pub const INPUT_URDU: f32 = 36.0;
 pub const CHECKBOX: f32 = 16.0;
-pub const SEGMENTED_TRACK: f32 = 36.0;
-pub const SEGMENTED_ITEM: f32 = 32.0;
+pub const SEGMENTED_TRACK: f32 = 32.0;
 pub const TAB_HEIGHT: f32 = 40.0;
 pub const FILTER_ITEM: f32 = 32.0;
 pub const TABLE_HEAD: f32 = 40.0;
@@ -401,19 +379,19 @@ pub const TABLE_FOOT: f32 = 36.0;
 pub const ROW_HEIGHT: f32 = TABLE_ROW;
 pub const LIST_ITEM: f32 = 40.0;
 pub const LIST_ITEM_META: f32 = 44.0;
-pub const MENU_ITEM: f32 = 28.0;
+pub const MENU_ITEM: f32 = 32.0;
 pub const KEYCAP: f32 = 20.0;
 
 pub const ICON: f32 = 16.0;
 pub const ICON_SM: f32 = 14.0;
 pub const ICON_XS: f32 = 12.0;
 
-pub const RADIUS_CHIP: f32 = 4.0;
-pub const RADIUS_SM: f32 = 6.0;
-pub const RADIUS: f32 = 8.0;
-pub const RADIUS_LG: f32 = 10.0;
-pub const RADIUS_XL: f32 = 14.0;
-pub const RADIUS_2XL: f32 = 16.0;
+pub const RADIUS_CHIP: f32 = 5.0;
+pub const RADIUS_SM: f32 = 10.0;
+pub const RADIUS: f32 = 14.0;
+pub const RADIUS_LG: f32 = 18.0;
+pub const RADIUS_XL: f32 = 22.0;
+pub const RADIUS_2XL: f32 = 24.0;
 pub const RADIUS_PAPER: f32 = 2.0;
 pub const SHELL_INSET: f32 = 8.0;
 
@@ -425,7 +403,6 @@ pub const PAGE_GUTTER: f32 = 24.0;
 
 pub const NAV_MENU_WIDTH: f32 = 256.0;
 pub const SIDEBAR_WIDTH: f32 = 224.0;
-pub const SIDEBAR_COMPACT_WIDTH: f32 = 48.0;
 pub const SIDEBAR_ITEM: f32 = 32.0;
 pub const PALETTE_WIDTH: f32 = 600.0;
 pub const PALETTE_TOP: f32 = 88.0;

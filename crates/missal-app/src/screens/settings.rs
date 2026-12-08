@@ -1175,13 +1175,8 @@ impl SettingsScreen {
                 });
                 frame()
                     .child(
-                        h_flex()
-                            .h(px(32.))
-                            .px(px(12.))
+                        frame_head(&palette)
                             .gap(px(12.))
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(palette.ink_muted)
                             .child(div().w(px(24.)).flex_none())
                             .child(div().flex_1().child("Value"))
                             .child(
@@ -1350,10 +1345,15 @@ impl SettingsScreen {
         let empty_match = visible.is_empty();
         frame()
             .children(show_filter.then(|| {
-                div().p(px(4.)).pb(px(8.)).child(
-                    search_field("custom-filter-field", &self.custom_filter, Kind::SearchRtl)
-                        .height(32.),
-                )
+                div()
+                    .p(px(6.))
+                    .border_b_1()
+                    .border_color(palette.line)
+                    .child(search_field(
+                        "custom-filter-field",
+                        &self.custom_filter,
+                        Kind::SearchRtl,
+                    ))
             }))
             .child(frame_panel().children(rows).when(empty_match, |this| {
                 this.child(
@@ -1458,13 +1458,8 @@ impl SettingsScreen {
         };
         frame()
             .child(
-                h_flex()
-                    .h(px(32.))
-                    .pl(px(12.))
-                    .pr(px(4.))
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(palette.ink_muted)
+                frame_head(&palette)
+                    .pr(px(6.))
                     .child(div().flex_1().child("Preview"))
                     .when(!is_default, |this| {
                         this.child(
@@ -2146,13 +2141,21 @@ fn row_text_with(
 }
 
 fn frame_label(palette: &Palette, text: &'static str) -> gpui_kit::Div {
+    frame_head(palette).child(text)
+}
+
+fn frame_head(palette: &Palette) -> gpui_kit::Div {
     h_flex()
-        .h(px(32.))
+        .flex_none()
+        .h(px(crate::theme::TABLE_HEAD))
         .px(px(12.))
-        .text_size(px(12.))
+        .items_center()
+        .border_b_1()
+        .border_color(palette.line)
+        .text_size(px(14.))
+        .line_height(px(20.))
         .font_weight(FontWeight::MEDIUM)
-        .text_color(palette.ink_muted)
-        .child(text)
+        .text_color(palette.ink)
 }
 
 fn radio_dot(palette: &Palette, selected: bool) -> gpui_kit::Div {

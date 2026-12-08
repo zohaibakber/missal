@@ -30,7 +30,9 @@ use crate::ui::dialogs::confirm_discard;
 use crate::ui::input::{Kind, field, field_input};
 use crate::ui::menu::menu_popup;
 use crate::ui::status::status_dot;
-use crate::ui::{UrRole, button, icon_button, sized_icon, ur_label};
+use crate::ui::{
+    SaveState, UrRole, button, ghost_sm, icon_button, primary_sm, save_state, sized_icon, ur_label,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ListKind {
@@ -885,9 +887,9 @@ impl FirForm {
             .id(("form-section", index))
             .w_full()
             .mt(px(16.))
-            .rounded(px(crate::theme::RADIUS_XL))
+            .rounded(px(crate::theme::RADIUS_2XL))
             .bg(palette.surface)
-            .shadow(palette.shadow_xs())
+            .shadow(palette.shadow_sm())
             .child(
                 h_flex()
                     .flex_row_reverse()
@@ -947,7 +949,7 @@ impl FirForm {
                             .px(px(10.))
                             .gap(px(8.))
                             .items_center()
-                            .rounded(px(crate::theme::RADIUS_SM))
+                            .rounded(px(crate::theme::RADIUS))
                             .role(gpui_kit::accesskit::Role::MenuItemRadio)
                             .when(status == current, |this| this.bg(hover))
                             .hover(move |style| style.bg(hover))
@@ -1517,73 +1519,36 @@ impl NewFirScreen {
         });
     }
 
-    fn footer(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let palette = *palette;
+    fn header_actions(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some(form) = self.form.clone() else {
-            return div().into_any_element();
+            return Vec::new();
         };
         let (dirty, saving, edit) = {
             let form = form.read(cx);
             (form.is_dirty(), form.is_saving(), form.is_edit())
         };
-        let unsaved = edit && dirty;
-        let bar = h_flex()
-            .id("fir-form-actions")
-            .flex_none()
-            .w_full()
-            .h(px(56.))
-            .px(px(16.))
-            .gap(px(8.))
-            .items_center()
-            .bg(palette.surface)
-            .border_t_1()
-            .border_color(palette.line)
-            .occlude()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(px(13.))
-                    .line_height(px(20.))
-                    .text_color(palette.ink_faint)
-                    .when(!unsaved, |this| this.child("Fields marked * are required.")),
+        let state = if saving {
+            SaveState::Saving
+        } else if edit && dirty {
+            SaveState::Unsaved
+        } else {
+            SaveState::Saved
+        };
+        vec![
+            div().mr(px(6.)).child(save_state(state)).into_any_element(),
+            ghost_sm("cancel-fir", "Cancel")
+                .tooltip("Cancel", Some("Escape"))
+                .on_click(cx.listener(|this, _, window, cx| this.cancel(window, cx)))
+                .into_any_element(),
+            primary_sm(
+                if edit { "save-fir" } else { "create-fir" },
+                if edit { "Save changes" } else { "Create FIR" },
             )
-            .when(unsaved, |this| {
-                this.child(
-                    h_flex()
-                        .mr(px(10.))
-                        .gap(px(6.))
-                        .items_center()
-                        .text_size(px(14.))
-                        .line_height(px(20.))
-                        .text_color(palette.ink_muted)
-                        .child(crate::ui::dirty_dot(true))
-                        .child("Unsaved changes"),
-                )
-            })
-            .child(
-                button("cancel-fir", "Cancel")
-                    .ghost()
-                    .tooltip("Cancel", Some("Escape"))
-                    .on_click(cx.listener(|this, _, window, cx| this.cancel(window, cx))),
-            )
-            .child(
-                button(
-                    if edit { "save-fir" } else { "create-fir" },
-                    if saving {
-                        "Saving…"
-                    } else if edit {
-                        "Save changes"
-                    } else {
-                        "Create FIR"
-                    },
-                )
-                .primary()
-                .keys("Mod+S")
-                .busy(saving)
-                .on_click(move |_, window, cx| form.update(cx, |form, cx| form.submit(window, cx))),
-            );
-        bar.into_any_element()
+            .keys("Mod+S")
+            .busy(saving)
+            .on_click(move |_, window, cx| form.update(cx, |form, cx| form.submit(window, cx)))
+            .into_any_element(),
+        ]
     }
 }
 
@@ -1610,7 +1575,6 @@ impl Render for NewFirScreen {
             .into_any_element(),
             _ => div().into_any_element(),
         };
-        let footer = self.footer(&palette, cx);
         v_flex()
             .id("new-fir")
             .key_context("NewFir")
@@ -1626,7 +1590,6 @@ impl Render for NewFirScreen {
                 }
             }))
             .child(div().flex_1().min_h_0().child(body))
-            .child(footer)
     }
 }
 
@@ -1644,7 +1607,7 @@ impl crate::ui::titlebar::HeaderSource for NewFirScreen {
             ),
             (None, _) => "New FIR".to_owned(),
         };
-        crate::ui::titlebar::HeaderContent::new(title)
+        crate::ui::titlebar::HeaderContent::new(title).actions(self.header_actions(cx))
     }
 }
 

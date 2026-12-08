@@ -42,7 +42,6 @@ use missal_text::{Align, Label, LineHeight, label};
 use crate::theme::{
     BUTTON_MD, BUTTON_SM, BUTTON_XS, ICON, ICON_BUTTON, ICON_BUTTON_DENSE, ICON_SM, Palette,
     RADIUS, RADIUS_LG, SPINNER_MIN_VISIBLE, SPINNER_SHOW_DELAY, TOOLTIP_DELAY, TOOLTIP_SKIP_DELAY,
-    hex_alpha,
 };
 
 pub type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -116,7 +115,7 @@ pub fn isolate_urdu(text: &str) -> String {
 }
 
 pub fn pressed_fill(palette: &Palette) -> Hsla {
-    palette.line_input.opacity(0.64)
+    palette.hover
 }
 
 pub struct TooltipView {
@@ -131,17 +130,20 @@ impl Render for TooltipView {
             h_flex()
                 .items_center()
                 .gap(px(8.))
-                .py(px(4.))
-                .px(px(8.))
+                .py(px(6.))
+                .px(px(12.))
                 .rounded(px(RADIUS))
-                .bg(palette.raised)
-                .shadow(palette.shadow_md())
-                .text_color(palette.ink)
+                .bg(palette.ink)
+                .text_color(palette.surface)
                 .font_family(missal_text::UI_FAMILY)
                 .text_size(px(12.))
                 .line_height(px(16.))
                 .child(self.label.clone())
-                .children(self.keys.as_ref().map(|keys| kbd_group(keys.clone()))),
+                .children(
+                    self.keys
+                        .as_ref()
+                        .map(|keys| kbd_group(keys.clone()).tone(KeyTone::Inverse)),
+                ),
         )
     }
 }
@@ -223,25 +225,20 @@ impl ButtonSize {
 
     const fn padding(self) -> f32 {
         match self {
-            ButtonSize::Xs => 7.,
-            ButtonSize::Sm => 9.,
-            ButtonSize::Md => 11.,
+            ButtonSize::Xs => 9.,
+            ButtonSize::Sm | ButtonSize::Md => 11.,
         }
     }
 
     const fn gap(self) -> f32 {
         match self {
-            ButtonSize::Xs => 4.,
-            ButtonSize::Sm => 6.,
-            ButtonSize::Md => 8.,
+            ButtonSize::Xs | ButtonSize::Sm => 4.,
+            ButtonSize::Md => 6.,
         }
     }
 
     const fn radius(self) -> f32 {
-        match self {
-            ButtonSize::Xs => RADIUS,
-            ButtonSize::Sm | ButtonSize::Md => RADIUS_LG,
-        }
+        RADIUS_LG
     }
 
     const fn text(self) -> (f32, f32) {
@@ -265,65 +262,65 @@ struct ButtonLook {
 
 fn button_look(palette: &Palette, kind: ButtonKind) -> ButtonLook {
     let transparent = gpui_kit::transparent_black();
-    let control = palette.control_fill();
-    let control_hover = palette.control_fill_hover();
-    let outline_shadows = {
-        let mut shadows = vec![palette.edge()];
-        shadows.extend(palette.elevation_xs());
-        shadows
+    let ghost_hover = if palette.dark {
+        palette.hover.opacity(0.5)
+    } else {
+        palette.hover
     };
-    let solid = |color: Hsla, text: Hsla| ButtonLook {
-        fill: Some(color),
-        hover: Some(color.opacity(0.9)),
-        pressed: Some(color.opacity(0.9)),
-        border: color,
-        hover_border: Some(color.opacity(0.9)),
-        text,
-        shadows: vec![
-            inset_shadow(hex_alpha(0xffffff, 0.16), 1.),
-            BoxShadow {
-                color: color.opacity(0.24),
-                offset: gpui_kit::point(px(0.), px(1.)),
-                blur_radius: px(2.),
-                spread_radius: px(0.),
-                inset: false,
-            },
-        ],
+    let soft_danger = ButtonLook {
+        fill: Some(palette.danger.opacity(if palette.dark { 0.2 } else { 0.1 })),
+        hover: Some(palette.danger.opacity(if palette.dark { 0.3 } else { 0.2 })),
+        pressed: Some(palette.danger.opacity(if palette.dark { 0.3 } else { 0.2 })),
+        border: transparent,
+        hover_border: None,
+        text: palette.danger_text,
+        shadows: Vec::new(),
     };
     match kind {
-        ButtonKind::Primary => solid(palette.action, palette.on_action),
-        ButtonKind::Danger => solid(palette.danger, palette.on_danger),
+        ButtonKind::Primary => ButtonLook {
+            fill: Some(palette.action),
+            hover: Some(palette.action_hover),
+            pressed: Some(palette.action_pressed),
+            border: transparent,
+            hover_border: None,
+            text: palette.on_action,
+            shadows: Vec::new(),
+        },
+        ButtonKind::Danger | ButtonKind::DangerOutline => soft_danger,
         ButtonKind::Secondary => ButtonLook {
             fill: Some(palette.hover),
-            hover: Some(palette.hover.opacity(0.9)),
-            pressed: Some(palette.hover.opacity(0.8)),
+            hover: Some(palette.pressed),
+            pressed: Some(palette.pressed),
             border: transparent,
             hover_border: None,
             text: palette.ink,
             shadows: Vec::new(),
         },
         ButtonKind::Outline => ButtonLook {
-            fill: Some(control),
-            hover: Some(control_hover),
-            pressed: Some(control_hover),
-            border: palette.line_input,
+            fill: Some(if palette.dark {
+                transparent
+            } else {
+                palette.surface
+            }),
+            hover: Some(if palette.dark {
+                palette.line_input.opacity(0.3)
+            } else {
+                palette.hover
+            }),
+            pressed: Some(if palette.dark {
+                palette.line_input.opacity(0.3)
+            } else {
+                palette.hover
+            }),
+            border: palette.line,
             hover_border: None,
             text: palette.ink,
-            shadows: outline_shadows,
-        },
-        ButtonKind::DangerOutline => ButtonLook {
-            fill: Some(control),
-            hover: Some(control.blend(palette.danger.opacity(0.04))),
-            pressed: Some(control.blend(palette.danger.opacity(0.04))),
-            border: palette.line_input,
-            hover_border: Some(palette.danger.opacity(0.32)),
-            text: palette.danger_text,
-            shadows: outline_shadows,
+            shadows: Vec::new(),
         },
         ButtonKind::Ghost | ButtonKind::GhostMuted => ButtonLook {
             fill: None,
-            hover: Some(palette.hover),
-            pressed: Some(palette.hover),
+            hover: Some(ghost_hover),
+            pressed: Some(ghost_hover),
             border: transparent,
             hover_border: None,
             text: if kind == ButtonKind::Ghost {
@@ -333,16 +330,6 @@ fn button_look(palette: &Palette, kind: ButtonKind) -> ButtonLook {
             },
             shadows: Vec::new(),
         },
-    }
-}
-
-pub(crate) fn inset_shadow(color: Hsla, y: f32) -> BoxShadow {
-    BoxShadow {
-        color,
-        offset: gpui_kit::point(px(0.), px(y)),
-        blur_radius: px(0.),
-        spread_radius: px(0.),
-        inset: true,
     }
 }
 
@@ -769,7 +756,11 @@ impl RenderOnce for IconButton {
         let glyph = if self.dense { ICON_SM } else { ICON };
         let color = self.color.unwrap_or(palette.ink).opacity(0.8);
         let disabled = self.disabled;
-        let hover = palette.hover;
+        let hover = if palette.dark {
+            palette.hover.opacity(0.5)
+        } else {
+            palette.hover
+        };
         let pressed = pressed_fill(&palette);
         let focus_shadows = palette.focus_ring();
         let on_click = self.on_click.clone();
@@ -780,7 +771,7 @@ impl RenderOnce for IconButton {
             .accessibility_label(self.label.clone())
             .flex_none()
             .size(px(size))
-            .rounded(px(if self.dense { RADIUS } else { RADIUS_LG }))
+            .rounded(px(RADIUS_LG))
             .text_color(color)
             .cursor_pointer()
             .when(!self.hover_through, |this| this.occlude())

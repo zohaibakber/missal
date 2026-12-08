@@ -1160,7 +1160,6 @@ impl HeaderSource for PublishingScreen {
             .filter(|row| !model_ref.row_is_busy(row))
             .filter_map(publishable)
             .collect();
-        let total = rows.len();
         let publish_label = if pending.is_empty() {
             "Publish all".to_owned()
         } else {
@@ -1168,10 +1167,6 @@ impl HeaderSource for PublishingScreen {
         };
         let can_publish_all = !pending.is_empty();
         content
-            .meta(format!(
-                "{total} {}",
-                if total == 1 { "template" } else { "templates" }
-            ))
             .action(
                 icon_button("publishing-refresh", IconName::RefreshCw, "Refresh")
                     .disabled(fetching)

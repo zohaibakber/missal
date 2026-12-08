@@ -1355,7 +1355,7 @@ impl TemplatesScreen {
                                     .items_center()
                                     .gap(px(10.))
                                     .px(px(10.))
-                                    .rounded(px(crate::theme::RADIUS_LG))
+                                    .rounded(px(crate::theme::RADIUS))
                                     .when(is_active, |this| {
                                         this.bg(palette.hover).font_weight(FontWeight::MEDIUM)
                                     })
@@ -1410,7 +1410,7 @@ impl TemplatesScreen {
                 .children((0..6usize).map(|_| {
                     crate::ui::skeleton()
                         .h(px(ROW_HEIGHT - 12.))
-                        .rounded(px(crate::theme::RADIUS_LG))
+                        .rounded(px(crate::theme::RADIUS))
                 }))
                 .into_any_element(),
             Load::Failed(message) => empty_state(
@@ -1567,9 +1567,9 @@ impl Render for TemplatesScreen {
                 .size_full()
                 .overflow_hidden()
                 .bg(palette.surface)
-                .child(div().flex_1().min_w_0().h_full().child(main))
-                .child(crate::ui::pane_divider())
                 .child(list)
+                .child(crate::ui::pane_divider())
+                .child(div().flex_1().min_w_0().h_full().child(main))
                 .into_any_element()
         };
         let body = if nothing_at_all {

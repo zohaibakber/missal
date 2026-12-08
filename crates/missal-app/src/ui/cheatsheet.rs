@@ -156,10 +156,6 @@ pub fn open(window: &mut Window, cx: &mut App) {
             .margin_top(px(40.))
             .keyboard(true)
             .on_close(|_, _, cx| cx.set_global(CheatsheetOpen(false)))
-            .child(
-                div()
-                    .pb(px(crate::ui::dialogs::DIALOG_PAD))
-                    .child(sheet.clone()),
-            )
+            .child(sheet.clone())
     });
 }

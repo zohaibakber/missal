@@ -143,7 +143,7 @@ pub fn page_toolbar() -> Part {
             .flex_none()
             .h(px(TOOLBAR_HEIGHT))
             .px(px(PAGE_GUTTER))
-            .gap(px(12.))
+            .gap(px(8.))
             .items_center()
     })
 }

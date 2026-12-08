@@ -308,8 +308,8 @@ impl RenderOnce for Field {
             .when(self.width.is_none(), |this| this.w_full())
             .h(px(height))
             .items_center()
-            .gap(px(8.))
-            .px(px(11.))
+            .gap(px(6.))
+            .px(px(10.))
             .rounded(px(RADIUS_LG))
             .border_1()
             .border_color(border)
@@ -344,26 +344,20 @@ pub fn control_surface_shadows(
         inset: false,
     };
     match (focused, error) {
-        (true, false) => vec![ring(palette.ring.opacity(0.24))],
-        (true, true) => vec![ring(palette.danger.opacity(if palette.dark {
-            0.24
+        (_, true) => vec![ring(palette.danger.opacity(if palette.dark {
+            0.4
         } else {
-            0.16
+            0.2
         }))],
-        (false, true) => Vec::new(),
-        (false, false) => {
-            let mut shadows = vec![palette.edge()];
-            shadows.extend(palette.elevation_xs());
-            shadows
-        }
+        (true, false) => vec![ring(palette.ring.opacity(0.3))],
+        (false, false) => Vec::new(),
     }
 }
 
 pub fn control_border(palette: &Palette, focused: bool, error: bool) -> gpui_kit::Hsla {
     match (focused, error) {
+        (_, true) => palette.danger.opacity(if palette.dark { 0.5 } else { 1. }),
         (true, false) => palette.ring,
-        (true, true) => palette.danger.opacity(0.64),
-        (false, true) => palette.danger.opacity(0.36),
-        (false, false) => palette.line_input,
+        (false, false) => gpui_kit::transparent_black(),
     }
 }

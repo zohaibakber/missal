@@ -9,7 +9,7 @@ use gpui_kit::{
 use missal_text::{Align, LineHeight, label};
 
 use crate::theme::{
-    ICON, ICON_XS, KEYCAP, Palette, RADIUS, RADIUS_2XL, RADIUS_CHIP, RADIUS_SM, RADIUS_XL,
+    ICON, ICON_XS, KEYCAP, Palette, RADIUS, RADIUS_2XL, RADIUS_LG, RADIUS_SM, RADIUS_XL,
     SIDEBAR_ITEM, TABLE_FOOT, TABLE_HEAD,
 };
 use crate::ui::part::{Part, part};
@@ -18,8 +18,12 @@ use crate::ui::{sized_icon, tabular};
 pub fn card() -> Part {
     part(|base, palette| {
         base.rounded(px(RADIUS_2XL))
-            .bg(palette.surface)
-            .shadow(palette.shadow_xs())
+            .bg(if palette.dark {
+                palette.raised
+            } else {
+                palette.surface
+            })
+            .shadow(palette.shadow_sm())
     })
 }
 
@@ -31,8 +35,8 @@ pub fn card_title() -> Part {
     part(|base, palette| {
         base.h_flex()
             .gap(px(8.))
-            .text_size(px(18.))
-            .line_height(px(28.))
+            .text_size(px(16.))
+            .line_height(px(24.))
             .font_weight(FontWeight::MEDIUM)
             .text_color(palette.ink)
     })
@@ -49,18 +53,16 @@ pub fn card_description() -> Part {
 pub fn frame() -> Part {
     part(|base, palette| {
         base.v_flex()
-            .p(px(4.))
-            .rounded(px(RADIUS_2XL))
-            .bg(palette.hover.opacity(0.72))
+            .rounded(px(RADIUS_XL))
+            .border_1()
+            .border_color(palette.line)
+            .bg(palette.surface)
+            .overflow_hidden()
     })
 }
 
 pub fn frame_panel() -> Part {
-    part(|base, palette| {
-        base.rounded(px(RADIUS_XL))
-            .bg(palette.surface)
-            .shadow(palette.shadow_xs())
-    })
+    part(|base, _| base.v_flex())
 }
 
 pub fn toolbar() -> Part {
@@ -172,11 +174,11 @@ pub fn table_header() -> Part {
             .rounded_t(px(RADIUS_XL))
             .border_1()
             .border_color(palette.line)
-            .bg(palette.sunken.opacity(if palette.dark { 0.5 } else { 0.7 }))
+            .bg(palette.surface)
             .text_size(px(14.))
             .line_height(px(20.))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(palette.ink_muted)
+            .text_color(palette.ink)
     })
 }
 
@@ -199,24 +201,24 @@ pub fn table_footer() -> Part {
         base.h_flex()
             .flex_none()
             .h(px(TABLE_FOOT))
-            .px(px(10.))
+            .px(px(12.))
             .pt(px(4.))
             .gap(px(12.))
             .items_center()
             .justify_between()
-            .text_size(px(13.))
-            .line_height(px(18.))
+            .text_size(px(14.))
+            .line_height(px(20.))
             .text_color(palette.ink_muted)
             .font_features(tabular())
     })
 }
 
 pub fn table_head() -> Part {
-    part(|base, _| base.h_flex().h_full().px(px(10.)).whitespace_nowrap())
+    part(|base, _| base.h_flex().h_full().px(px(12.)).whitespace_nowrap())
 }
 
 pub fn table_cell() -> Part {
-    part(|base, _| base.h_flex().h_full().px(px(10.)).min_w_0())
+    part(|base, _| base.h_flex().h_full().px(px(12.)).min_w_0())
 }
 
 pub fn empty() -> Part {
@@ -235,52 +237,25 @@ pub fn empty_header() -> Part {
 }
 
 pub fn empty_content() -> Part {
-    part(|base, _| base.v_flex().items_center().gap(px(8.)).mt(px(24.)))
+    part(|base, _| base.h_flex().items_center().gap(px(8.)).mt(px(16.)))
 }
 
 pub fn empty_media(icon: IconName) -> Part {
     part(move |base, palette| {
-        let tile = |size: f32| {
-            div()
-                .size(px(size))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(RADIUS))
-                .bg(palette.surface)
-                .shadow(palette.shadow_sm())
-        };
-        base.relative()
-            .mb(px(24.))
-            .w(px(72.))
-            .h(px(40.))
-            .child(
-                div()
-                    .absolute()
-                    .left(px(10.))
-                    .top(px(5.))
-                    .child(tile(30.).opacity(0.84)),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .right(px(10.))
-                    .top(px(5.))
-                    .child(tile(30.).opacity(0.84)),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .left(px(18.))
-                    .top(px(0.))
-                    .child(tile(36.).child(sized_icon(icon, 18., palette.ink))),
-            )
+        base.mb(px(16.))
+            .size(px(40.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(RADIUS))
+            .bg(palette.hover)
+            .child(sized_icon(icon, ICON, palette.ink))
     })
 }
 
 pub fn empty_title(text: impl Into<SharedString>) -> Part {
     part(|base, palette| {
-        base.text_size(px(20.))
+        base.text_size(px(18.))
             .line_height(px(28.))
             .font_weight(FontWeight::MEDIUM)
             .text_color(palette.ink)
@@ -294,15 +269,15 @@ pub fn empty_title(text: impl Into<SharedString>) -> Part {
 
 pub fn empty_description(text: impl Into<SharedString>) -> Part {
     part(|base, palette| {
-        base.mt(px(4.))
+        base.mt(px(8.))
             .text_size(px(14.))
-            .line_height(px(20.))
+            .line_height(px(22.))
             .text_color(palette.ink_muted)
     })
     .child(
         label(text.into())
             .align(Align::Center)
-            .leading(LineHeight::Px(20.)),
+            .leading(LineHeight::Px(22.)),
     )
 }
 
@@ -336,12 +311,12 @@ pub fn sidebar_group_label() -> Part {
     part(|base, palette| {
         base.h_flex()
             .h(px(SIDEBAR_ITEM))
-            .px(px(8.))
+            .px(px(10.))
             .gap(px(6.))
             .text_size(px(12.))
             .line_height(px(16.))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(palette.sidebar_ink)
+            .text_color(palette.sidebar_ink.opacity(0.7))
     })
 }
 
@@ -389,13 +364,13 @@ pub fn badge(variant: BadgeVariant) -> Part {
     part(move |base, palette| {
         let clear = gpui_kit::transparent_black();
         let (fill, text, border) = match variant {
-            BadgeVariant::Outline => (palette.control_fill(), palette.ink, palette.line_input),
+            BadgeVariant::Outline => (clear, palette.ink, palette.line),
             BadgeVariant::Secondary => (palette.hover, palette.ink, clear),
             BadgeVariant::Intent(Intent::Neutral) => (palette.hover, palette.ink_muted, clear),
             BadgeVariant::Intent(intent) => {
                 let (tint, text) = intent.colors(palette);
                 (
-                    tint.opacity(if palette.dark { 0.16 } else { 0.08 }),
+                    tint.opacity(if palette.dark { 0.2 } else { 0.1 }),
                     text,
                     clear,
                 )
@@ -403,12 +378,12 @@ pub fn badge(variant: BadgeVariant) -> Part {
         };
         base.h_flex()
             .flex_none()
-            .h(px(18.))
-            .min_w(px(18.))
-            .px(px(3.))
+            .h(px(20.))
+            .min_w(px(20.))
+            .px(px(7.))
             .gap(px(4.))
             .justify_center()
-            .rounded(px(RADIUS_SM))
+            .rounded_full()
             .border_1()
             .border_color(border)
             .bg(fill)
@@ -426,10 +401,7 @@ pub fn count_badge(count: usize) -> Part {
 }
 
 pub fn pill() -> Part {
-    badge(BadgeVariant::Outline)
-        .h(px(22.))
-        .px(px(7.))
-        .gap(px(6.))
+    badge(BadgeVariant::Outline).px(px(8.)).gap(px(6.))
 }
 
 pub fn alert(intent: Intent) -> Part {
@@ -437,7 +409,7 @@ pub fn alert(intent: Intent) -> Part {
         let (tint, _) = intent.colors(palette);
         let (border, fill) = match intent {
             Intent::Neutral => (palette.line, palette.surface),
-            _ => (tint.opacity(0.32), tint.opacity(0.04)),
+            _ => (tint.opacity(0.24), tint.opacity(0.04)),
         };
         base.relative()
             .v_flex()
@@ -445,7 +417,7 @@ pub fn alert(intent: Intent) -> Part {
             .pl(px(38.))
             .pr(px(14.))
             .py(px(12.))
-            .rounded(px(RADIUS_XL))
+            .rounded(px(RADIUS_LG))
             .border_1()
             .border_color(border)
             .bg(fill)
@@ -498,8 +470,7 @@ pub fn save_state(state: SaveState) -> Part {
     match state {
         SaveState::Saved => part(|base, _| base.h_flex().flex_none()),
         SaveState::Unsaved => badge(BadgeVariant::Intent(Intent::Warning))
-            .h(px(22.))
-            .px(px(7.))
+            .px(px(8.))
             .gap(px(6.))
             .child(dirty_dot(true))
             .child("Unsaved"),
@@ -521,6 +492,7 @@ pub fn save_state(state: SaveState) -> Part {
 pub enum KeyTone {
     Plain,
     Bare,
+    Inverse,
 }
 
 fn display_key(key: &str) -> String {
@@ -547,6 +519,14 @@ fn kbd_toned(text: impl Into<SharedString>, tone: KeyTone) -> Part {
         let (fill, color) = match tone {
             KeyTone::Plain => (Some(palette.hover), palette.ink_muted),
             KeyTone::Bare => (None, palette.ink_faint),
+            KeyTone::Inverse => (
+                Some(
+                    palette
+                        .surface
+                        .opacity(if palette.dark { 0.1 } else { 0.2 }),
+                ),
+                palette.surface,
+            ),
         };
         base.flex_none()
             .h(px(KEYCAP))
@@ -555,7 +535,7 @@ fn kbd_toned(text: impl Into<SharedString>, tone: KeyTone) -> Part {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(RADIUS_CHIP))
+            .rounded(px(RADIUS_SM))
             .when_some(fill, |this, fill| this.bg(fill))
             .text_size(px(12.))
             .line_height(px(16.))

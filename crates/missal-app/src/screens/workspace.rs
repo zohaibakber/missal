@@ -1126,7 +1126,7 @@ impl WorkspaceScreen {
                         .px(px(8.))
                         .gap(px(8.))
                         .items_center()
-                        .rounded(px(crate::theme::RADIUS_LG))
+                        .rounded(px(crate::theme::RADIUS))
                         .cursor_pointer()
                         .when(active, |this| {
                             this.bg(hover)
@@ -1414,7 +1414,7 @@ impl WorkspaceScreen {
                                         .px(px(8.))
                                         .gap(px(8.))
                                         .items_center()
-                                        .rounded(px(crate::theme::RADIUS_SM))
+                                        .rounded(px(crate::theme::RADIUS))
                                         .when(highlighted, |this| this.bg(palette.hover))
                                         .when(added, |this| this.opacity(0.64))
                                         .when(!added, |this| {
@@ -1482,7 +1482,7 @@ impl WorkspaceScreen {
                             .rounded_b(px(crate::theme::RADIUS_LG))
                             .border_t_1()
                             .border_color(palette.line)
-                            .bg(palette.hover.opacity(0.72))
+                            .bg(palette.hover.opacity(0.5))
                             .child(
                                 div()
                                     .flex_1()

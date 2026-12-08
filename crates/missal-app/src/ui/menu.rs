@@ -9,7 +9,7 @@ use gpui_kit::{
     ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
-use crate::theme::{ICON, ICON_SM, MENU_ITEM, Palette, RADIUS_LG, RADIUS_SM};
+use crate::theme::{ICON, ICON_SM, MENU_ITEM, Palette, RADIUS, RADIUS_LG};
 use crate::ui::part::{Part, part};
 use crate::ui::{ClickHandler, KeyTone, sized_icon};
 
@@ -38,23 +38,28 @@ pub fn listbox_theme(palette: &Palette) -> missal_text::listbox::ListboxTheme {
         line: palette.line,
         shadow: palette.shadow_lg(),
         radius: RADIUS_LG,
-        row_radius: RADIUS_SM,
+        row_radius: RADIUS,
     }
 }
 
 pub fn menu_separator() -> Part {
-    part(|base, palette| base.h(px(1.)).my(px(4.)).mx(px(8.)).bg(palette.line))
+    part(|base, palette| {
+        base.h(px(1.))
+            .my(px(4.))
+            .mx(px(-4.))
+            .bg(palette.line.opacity(0.5))
+    })
 }
 
 pub fn menu_group_label() -> Part {
     part(|base, palette| {
         base.h_flex()
-            .h(px(MENU_ITEM))
             .px(px(8.))
+            .py(px(4.))
             .items_center()
             .text_size(px(12.))
             .line_height(px(16.))
-            .font_weight(FontWeight::MEDIUM)
+            .font_weight(FontWeight::NORMAL)
             .text_color(palette.ink_muted)
     })
 }
@@ -232,8 +237,9 @@ impl RenderOnce for MenuItem {
         let trail: Option<AnyElement> = match self.trail {
             Trail::None => None,
             Trail::Keys(keys) => Some(
-                crate::ui::kbd_group(keys)
-                    .tone(KeyTone::Bare)
+                div()
+                    .ml(px(16.))
+                    .child(crate::ui::kbd_group(keys).tone(KeyTone::Bare))
                     .into_any_element(),
             ),
             Trail::Text(value) => Some(
@@ -272,7 +278,11 @@ impl RenderOnce for MenuItem {
                     .into_any_element(),
             ),
         };
-        let hover = palette.hover;
+        let hover = if self.danger {
+            palette.danger.opacity(if palette.dark { 0.2 } else { 0.1 })
+        } else {
+            palette.hover
+        };
         let on_click = self.on_click.filter(|_| !self.disabled);
         let on_hover = self.on_hover;
         h_flex()
@@ -282,7 +292,7 @@ impl RenderOnce for MenuItem {
             .px(px(8.))
             .gap(px(8.))
             .items_center()
-            .rounded(px(RADIUS_SM))
+            .rounded(px(RADIUS))
             .text_size(px(14.))
             .line_height(px(20.))
             .font_weight(FontWeight::NORMAL)

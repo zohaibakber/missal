@@ -11,11 +11,10 @@ use gpui_kit::{
 };
 
 use crate::theme::{
-    CHECKBOX, ICON_SM, ICON_XS, Palette, RADIUS, RADIUS_CHIP, RADIUS_LG, SEGMENTED_ITEM,
-    SIDEBAR_ITEM, hex_alpha,
+    CHECKBOX, ICON_SM, ICON_XS, Palette, RADIUS_CHIP, RADIUS_LG, SEGMENTED_TRACK, SIDEBAR_ITEM,
 };
 use crate::ui::part::{Part, part, underlay};
-use crate::ui::{ClickHandler, inset_shadow, sized_icon, tooltip};
+use crate::ui::{ClickHandler, sized_icon, tooltip};
 
 #[derive(IntoElement)]
 pub struct Themed<T: IntoElement + Styled + 'static> {
@@ -105,12 +104,12 @@ fn checkbox_theme(checkbox: BaseCheckbox, palette: &Palette, filled: bool) -> Ba
     } else {
         checkbox
             .border_color(palette.line_input)
-            .bg(palette.control_fill())
-            .shadow({
-                let mut shadows = vec![palette.edge()];
-                shadows.extend(palette.elevation_xs());
-                shadows
+            .bg(if palette.dark {
+                palette.line_input.opacity(0.3)
+            } else {
+                palette.surface
             })
+            .shadow(palette.elevation_xs())
     };
     checkbox
         .focus_visible(move |style| style.shadow(focus))
@@ -168,11 +167,16 @@ fn mark(icon: IconName) -> Part {
     })
 }
 
-fn switch_thumb() -> Part {
-    part(|base, palette| {
+fn switch_thumb(checked: bool) -> Part {
+    part(move |base, palette| {
+        let fill = match (palette.dark, checked) {
+            (false, _) => palette.surface,
+            (true, true) => palette.on_action,
+            (true, false) => palette.ink,
+        };
         base.size(px(THUMB))
             .rounded_full()
-            .bg(palette.surface)
+            .bg(fill)
             .shadow(palette.elevation_sm())
     })
 }
@@ -186,21 +190,20 @@ pub fn switch(id: impl Into<ElementId>, checked: bool) -> Switch {
         BaseSwitch::new(id)
             .checked(checked)
             .flex_none()
-            .h(px(THUMB + 2.))
-            .w(px(THUMB * 2. - 2.))
-            .p(px(1.))
+            .h(px(THUMB + 4.))
+            .w(px(THUMB * 2.))
+            .p(px(2.))
             .flex()
             .items_center()
             .when(checked, |this| this.justify_end())
             .rounded_full()
             .cursor_pointer()
-            .child(switch_thumb()),
+            .child(switch_thumb(checked)),
         |switch, palette| {
             let palette = *palette;
             let focus = palette.focus_ring();
             switch
-                .bg(palette.line_input)
-                .shadow(vec![inset_shadow(hex_alpha(0x000000, 0.04), 1.)])
+                .bg(palette.line_input.opacity(0.9))
                 .focus_visible(move |style| style.shadow(focus))
                 .styles(|styles| {
                     styles
@@ -226,8 +229,9 @@ pub fn tab_list() -> Part {
     part(|base, palette| {
         base.h_flex()
             .flex_none()
-            .p(px(2.))
-            .gap(px(2.))
+            .h(px(SEGMENTED_TRACK))
+            .p(px(3.))
+            .items_center()
             .rounded(px(RADIUS_LG))
             .bg(palette.hover)
     })
@@ -239,11 +243,11 @@ pub fn tab(id: impl Into<ElementId>, selected: bool) -> TabItem {
     Themed::new(
         Tab::new(id)
             .selected(selected)
-            .h(px(SEGMENTED_ITEM))
-            .px(px(9.))
+            .h_full()
+            .px(px(6.))
             .gap(px(6.))
             .items_center()
-            .rounded(px(RADIUS))
+            .rounded(px(RADIUS_LG))
             .text_size(px(14.))
             .line_height(px(20.))
             .font_weight(FontWeight::MEDIUM)
@@ -251,24 +255,24 @@ pub fn tab(id: impl Into<ElementId>, selected: bool) -> TabItem {
             .cursor_pointer(),
         |tab, palette| {
             let palette = *palette;
-            let muted = palette.ink_muted;
+            let muted = if palette.dark {
+                palette.ink_muted
+            } else {
+                palette.ink.opacity(0.6)
+            };
             let focus = palette.focus_ring();
             let active = if palette.dark {
-                palette.line_input
+                palette.line_input.opacity(0.3)
             } else {
                 palette.surface
             };
-            tab.text_color(palette.ink_faint)
-                .hover(move |style| style.text_color(muted))
+            let ink = palette.ink;
+            tab.text_color(muted)
+                .hover(move |style| style.text_color(ink))
                 .focus_visible(move |style| style.shadow(focus))
                 .styles(|styles| {
                     styles
-                        .selected(|style| {
-                            style
-                                .bg(active)
-                                .text_color(palette.ink)
-                                .shadow(palette.elevation_sm())
-                        })
+                        .selected(|style| style.bg(active).text_color(palette.ink))
                         .disabled(|style| style.opacity(0.64))
                 })
         },
@@ -414,8 +418,7 @@ pub fn icon_segmented(items: Vec<IconSegment>, selected: usize, palette: &Palett
             .map(move |tab| tab.accessibility_label(name))
             .flex()
             .justify_center()
-            .w(px(28.))
-            .h(px(24.))
+            .w(px(30.))
             .px_0()
             .tooltip(tooltip(item.label, None))
             .tooltip_show_delay(crate::ui::tooltip_delay())
@@ -436,7 +439,7 @@ pub fn sidebar_menu_button(id: impl Into<ElementId>, active: bool) -> SidebarMen
             .selected(active)
             .w_full()
             .h(px(SIDEBAR_ITEM))
-            .px(px(8.))
+            .px(px(10.))
             .gap(px(8.))
             .justify_start()
             .rounded(px(RADIUS_LG))
@@ -446,7 +449,7 @@ pub fn sidebar_menu_button(id: impl Into<ElementId>, active: bool) -> SidebarMen
             .cursor_pointer(),
         |button, palette| {
             let palette = *palette;
-            let hover = palette.hover;
+            let hover = palette.sidebar_hover;
             let focus = palette.focus_ring();
             button
                 .text_color(palette.sidebar_ink)
@@ -456,7 +459,7 @@ pub fn sidebar_menu_button(id: impl Into<ElementId>, active: bool) -> SidebarMen
                 .styles(|styles| {
                     styles.selected(|style| {
                         style
-                            .bg(hover)
+                            .bg(palette.sidebar_active)
                             .text_color(palette.ink)
                             .font_weight(FontWeight::MEDIUM)
                     })

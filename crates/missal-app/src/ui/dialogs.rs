@@ -56,30 +56,18 @@ pub fn dialog_surface(dialog: Dialog, palette: &Palette, width: f32) -> Dialog {
         .bg(palette.raised)
         .border_color(palette.hairline)
         .rounded(px(RADIUS_2XL))
-        .shadow(palette.shadow_lg())
+        .shadow(palette.shadow_xl())
         .p(px(DIALOG_PAD))
-        .pb_0()
         .font_family(missal_text::UI_FAMILY)
         .text_color(palette.ink)
 }
 
 pub fn dialog_footer() -> Part {
-    part(|base, palette| {
-        base.h_flex()
-            .mt(px(DIALOG_PAD))
-            .mx(px(-DIALOG_PAD))
-            .px(px(DIALOG_PAD))
-            .py(px(16.))
-            .gap(px(8.))
-            .rounded_b(px(RADIUS_2XL))
-            .border_t_1()
-            .border_color(palette.line)
-            .bg(palette.hover.opacity(0.72))
-    })
+    part(|base, _| base.h_flex().mt(px(DIALOG_PAD)).gap(px(8.)))
 }
 
 pub fn dialog_header() -> Part {
-    part(|base, _| base.v_flex().gap(px(8.)))
+    part(|base, _| base.v_flex().gap(px(6.)))
 }
 
 pub fn optical_top(window: &Window, height: f32) -> gpui_kit::Pixels {
@@ -89,7 +77,7 @@ pub fn optical_top(window: &Window, height: f32) -> gpui_kit::Pixels {
 
 pub fn dialog_title(text: impl Into<SharedString>) -> Part {
     part(|base, palette| {
-        base.text_size(px(18.))
+        base.text_size(px(16.))
             .line_height(px(24.))
             .font_weight(FontWeight::MEDIUM)
             .text_color(palette.ink)

@@ -1225,13 +1225,9 @@ impl PeopleScreen {
             })
             .collect();
         page_toolbar()
-            .child(
-                div().flex_1().min_w_0().max_w(px(SEARCH_WIDTH)).child(
-                    search_field("people-search", &self.search, Kind::Search)
-                        .width(px(SEARCH_WIDTH))
-                        .height(32.),
-                ),
-            )
+            .child(div().flex_1().min_w_0().max_w(px(SEARCH_WIDTH)).child(
+                search_field("people-search", &self.search, Kind::Search).width(px(SEARCH_WIDTH)),
+            ))
             .child(div().flex_1())
             .child(filter_menu("people-filter", selected_filter, items))
             .into_any_element()
@@ -1310,15 +1306,6 @@ impl HeaderSource for PeopleScreen {
             return content;
         }
         let loading = matches!(self.load, Load::Loading);
-        let content = if self.load.is_ready() {
-            let total = self.users.len();
-            content.meta(format!(
-                "{total} {}",
-                if total == 1 { "account" } else { "accounts" }
-            ))
-        } else {
-            content
-        };
         content
             .action(
                 icon_button("people-refresh", IconName::RefreshCw, "Refresh")

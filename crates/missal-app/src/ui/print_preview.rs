@@ -266,7 +266,15 @@ impl PrintPreview {
             }),
         };
         let mut viewport = window.viewport_size();
-        viewport.width -= px(PANEL_WIDTH + 1.0) + crate::ui::sidebar::rail_width(window, cx);
+        viewport.width -= px(PANEL_WIDTH + 1.0)
+            + crate::ui::sidebar::SidebarMode::of(
+                crate::state::Models::get(cx)
+                    .prefs
+                    .read(cx)
+                    .read()
+                    .sidebar_hidden,
+            )
+            .width();
         viewport.height -= px(crate::theme::HEADER_HEIGHT);
         let mut preview = PrintPreview {
             documents_scroll: gpui_kit::ScrollHandle::new(),
@@ -1303,11 +1311,14 @@ impl PrintPreview {
         let header = h_flex()
             .flex_none()
             .h(px(44.))
-            .mx(px(8.))
             .px(px(8.))
+            .pr(px(16.))
+            .mb(px(8.))
             .gap(px(8.))
             .flex_row_reverse()
             .items_center()
+            .border_b_1()
+            .border_color(palette.line)
             .when(!failed && total > 0, |this| {
                 let toggle = if included == total {
                     checkbox("print-include-all", true)
@@ -1331,26 +1342,14 @@ impl PrintPreview {
             })
             .child(div().flex_1())
             .child(
-                h_flex()
-                    .gap(px(6.))
-                    .items_center()
-                    .child(
-                        div()
-                            .text_size(px(13.))
-                            .line_height(px(18.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(palette.ink)
-                            .child("Documents"),
+                crate::ui::section_label("Documents").when(total > 0, |this| {
+                    this.child(
+                        crate::ui::badge(crate::ui::BadgeVariant::Intent(
+                            crate::ui::Intent::Neutral,
+                        ))
+                        .child(format!("{included} of {total}")),
                     )
-                    .when(total > 0, |this| {
-                        this.child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(palette.ink_faint)
-                                .font_features(tabular())
-                                .child(format!("{included} of {total}")),
-                        )
-                    }),
+                }),
             );
         v_flex()
             .id("print-panel")

@@ -854,8 +854,7 @@ impl Render for AppShell {
             (nav.can_go_back(), nav.can_go_forward())
         };
         let content = self.screen.header(window, cx);
-        let sidebar_mode =
-            SidebarMode::of(self.models.prefs.read(cx).read().sidebar_hidden, self.route);
+        let sidebar_mode = SidebarMode::of(self.models.prefs.read(cx).read().sidebar_hidden);
         let header = Header::new(content, can_back, can_forward, sidebar_mode);
         v_flex()
             .id("app-shell")
@@ -915,10 +914,7 @@ impl Render for AppShell {
                     .min_h_0()
                     .w_full()
                     .when(sidebar_mode != SidebarMode::Hidden, |this| {
-                        this.child(crate::ui::sidebar::sidebar(
-                            self.route,
-                            sidebar_mode == SidebarMode::Compact,
-                        ))
+                        this.child(crate::ui::sidebar::sidebar(self.route))
                     })
                     .child(
                         v_flex()
